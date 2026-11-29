@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { app } from 'electron'
 import { GdbMi, str, tuple } from './gdb-mi'
+import { openDebugConsole } from './debug-console'
 import { readFileSmart } from './fs-service'
 import { stopProcess } from './process-host'
 import { languageKind, resolveCompiler, resolveGdb, toolEnvironment } from './toolchains'
@@ -17,6 +18,7 @@ interface Session {
   emit: (state: DebugSnapshot) => void
   build?: ChildProcess
   gdb?: GdbMi
+  console?: Awaited<ReturnType<typeof openDebugConsole>>
   result?: Result
   breakpoints: Map<number, string>
   busy: boolean
@@ -24,7 +26,7 @@ interface Session {
 
 let active: Session | undefined
 let nextId = 1
-const runningMessage = process.platform === 'win32' ? '程序运行中 · 请在独立控制台查看输出和输入数据' : '程序运行中…'
+const runningMessage = '程序运行中 · 可在底部调试控制台输入'
 const actions: Record<DebugAction, string> = {
   continue: '-exec-continue',
   next: '-exec-next',
@@ -47,7 +49,9 @@ function build(session: Session, exe: string, compiler: string, standard: string
   env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolve, reject) => {
     const source = session.view.file
-    const proc = spawn(compiler, [standard, '-g', '-O0', '-fdiagnostics-color=never', '-finput-charset=' + charset, source, '-o', exe],
+    const bridge = path.join(path.dirname(exe), 'debug-stdio.c')
+    const proc = spawn(compiler, [standard, '-g', '-O0', '-fdiagnostics-color=never', '-finput-charset=' + charset,
+      '-fexec-charset=UTF-8', source, bridge, '-o', exe],
       { cwd: path.dirname(source), env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     session.build = proc
     let output = ''
@@ -93,6 +97,10 @@ async function paused(session: Session, gdb: GdbMi, data: MiFields): Promise<voi
   if (reason === 'exited' || reason === 'exited-normally' || reason === 'exited-signalled') {
     const code = str(data['exit-code'])
     const signal = str(data['signal-name'])
+    if (!session.console?.connected) {
+      complete(session, {phase:'error', message:'调试程序未连接到底部控制台', details:signal || code})
+      return
+    }
     complete(session, { phase: 'ended', message: signal ? '程序因 ' + signal + ' 退出' : code ? '程序退出，退出码 ' + code : '程序执行结束' })
     return
   }
@@ -124,7 +132,7 @@ async function paused(session: Session, gdb: GdbMi, data: MiFields): Promise<voi
   if (!session.result) update(session, { phase: 'paused', message: status, location, variables, details })
 }
 
-async function prepare(session: Session, lines: number[]): Promise<void> {
+async function prepare(session: Session, lines: number[], output: (text: string) => void): Promise<void> {
   const source = session.view.file
   const root = path.resolve(os.tmpdir())
   let directory: string | undefined
@@ -141,27 +149,18 @@ async function prepare(session: Session, lines: number[]): Promise<void> {
     const { encoding } = await readFileSmart(source)
     if (session.result) return
     const exe = path.join(directory, process.platform === 'win32' ? 'program.exe' : 'program')
+    await fs.copyFile(path.join(app.getAppPath(), 'resources', 'debug-stdio.c'), path.join(directory, 'debug-stdio.c'))
+    session.console = await openDebugConsole(directory, output)
+    if (session.result) return
     await build(session, exe, compiler.path, compiler.kind === 'gcc' ? '-std=c17' : '-std=c++17',
       encoding === 'gbk' ? 'GBK' : 'UTF-8', env)
     if (session.result) return
 
-    const gdb = new GdbMi(gdbPath, exe, path.dirname(source), env, (data) => { void paused(session, gdb, data) })
+    const gdb = new GdbMi(gdbPath, exe, path.dirname(source), { ...env, ANVIL_DEBUG_STDIO: session.console.name },
+      (data) => { void paused(session, gdb, data) })
     session.gdb = gdb
     await gdb.command('-gdb-set mi-async on')
-    // GDB's standard streams carry MI commands. Give the Windows inferior its own interactive console.
-    if (process.platform === 'win32') {
-      await gdb.command('-gdb-set new-console on')
-      const helpers = path.join(app.getAppPath(), 'resources')
-      for (const name of ['console-input.py', 'raise-console.js']) {
-        await fs.copyFile(path.join(helpers, name), path.join(directory, name))
-      }
-      // Use Python's Unicode path handling even when the temporary directory contains spaces.
-      const script = JSON.stringify(path.join(directory, 'console-input.py'))
-      const command = 'python import runpy; runpy.run_path(' + script + ')'
-      await gdb.command('-interpreter-exec console ' + JSON.stringify(command)).catch(() => {
-        // Older GDBs without Python retain the normal interactive debug console.
-      })
-    }
+    if (process.platform === 'win32') await gdb.command('-gdb-set new-console off')
     await gdb.command('-gdb-set pagination off')
     await gdb.command('-gdb-set print elements 32')
     if (session.result) return
@@ -181,6 +180,7 @@ async function prepare(session: Session, lines: number[]): Promise<void> {
     }
   } finally {
     await session.gdb?.close()
+    await session.console?.close()
     if (directory && path.dirname(directory) === root && path.basename(directory).startsWith('anvil-debug-')) {
       await fs.rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }).catch(() => {})
     }
@@ -189,7 +189,7 @@ async function prepare(session: Session, lines: number[]): Promise<void> {
   }
 }
 
-export function start(file: string, requested: number[], emit: Session['emit']): number {
+export function start(file: string, requested: number[], emit: Session['emit'], output: (id: number, text: string) => void): number {
   if (active) throw new Error('已有调试会话，请先结束当前会话')
   const kind = languageKind(file)
   if (!path.isAbsolute(file) || (kind !== 'gcc' && kind !== 'g++')) throw new Error('请先打开可编译的 C/C++ 源文件')
@@ -201,8 +201,15 @@ export function start(file: string, requested: number[], emit: Session['emit']):
     emit, breakpoints: new Map(), busy: false
   }
   active = session
-  setImmediate(() => { void prepare(session, lines) })
+  setImmediate(() => { void prepare(session, lines, text => output(id, text)) })
   return id
+}
+
+export async function input(id: number, line: string): Promise<boolean> {
+  const session = active
+  if (!session || session.view.id !== id || session.result || !session.console ||
+    typeof line !== 'string' || line.length > 8192 || /[\r\n]/.test(line)) return false
+  return session.console.input(line)
 }
 
 function requirePaused(id: number): { session: Session; gdb: GdbMi } {

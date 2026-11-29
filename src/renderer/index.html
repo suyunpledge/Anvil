@@ -212,6 +212,7 @@
         <div id="panel-tabs">
           <button class="ptab" data-panel="problems" title="问题（Ctrl+Shift+M）：编译 / 运行报错和语法检查"><i data-ic="problems"></i><span>问题</span><span id="problems-count" class="ptab-count"></span></button>
           <button class="ptab active" data-panel="out"><i data-ic="output"></i><span>输出</span></button>
+          <button id="debug-console-tab" class="ptab" data-panel="debug" hidden><i data-ic="bug"></i><span>调试控制台</span></button>
           <button class="ptab" data-panel="term"><i data-ic="terminal"></i><span>终端</span></button>
           <button class="ptab" data-panel="tasks" title="任务列表：代码注释里的 TODO / FIXME"><i data-ic="check"></i><span>任务</span><span id="tasks-count" class="ptab-count"></span></button>
           <button class="ptab" data-panel="bookmarks" title="书签（Ctrl+K Ctrl+K 添加，Ctrl+K Ctrl+W 打开）"><i data-ic="bookmark"></i><span>书签</span><span id="bookmarks-count" class="ptab-count"></span></button>
@@ -233,6 +234,14 @@
         </div>
       </div>
       <div id="problems-body" class="hidden"><div id="problems-list"></div></div>
+      <div id="debug-console" class="hidden">
+        <div id="debug-output" class="console-out" aria-label="调试程序输出"></div>
+        <form id="debug-input-row">
+          <label class="ci-label" for="debug-input">调试输入 ›</label>
+          <input id="debug-input" type="text" maxlength="8192" autocomplete="off" placeholder="输入数据，按回车发送给正在调试的程序" disabled />
+          <button id="debug-send" class="mini-btn accent" type="submit" disabled><i data-ic="send"></i><span>发送</span></button>
+        </form>
+      </div>
       <div id="tasks-body" class="panel-list hidden"><p id="tasks-status" class="pane-status"></p><div id="tasks-list"></div></div>
       <div id="bookmarks-body" class="panel-list hidden"><div id="bookmarks-list"></div></div>
       <div id="term-body" class="hidden">

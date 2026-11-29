@@ -75,9 +75,9 @@ export function setStatus(text: string, ms?: number, tone: 'busy' | 'ok' | 'erro
 }
 
 // 底部面板切换（问题 / 任务 / 书签 / 输出 / 终端）
-export type PanelName = 'out' | 'term' | 'problems' | 'tasks' | 'bookmarks'
+export type PanelName = 'out' | 'term' | 'problems' | 'tasks' | 'bookmarks' | 'debug'
 const PANEL_BODY: Record<PanelName, string> = {
-  out: 'console-body', term: 'term-body', problems: 'problems-body', tasks: 'tasks-body', bookmarks: 'bookmarks-body'
+  out: 'console-body', term: 'term-body', problems: 'problems-body', tasks: 'tasks-body', bookmarks: 'bookmarks-body', debug: 'debug-console'
 }
 // 面板标题栏右侧的按钮只在对应面板显示
 const PANEL_ACTIONS: Record<string, PanelName> = {

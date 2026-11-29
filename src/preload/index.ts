@@ -58,6 +58,12 @@ const api = {
   debugBreakpoint: (id: number, line: number, enabled: boolean): Promise<void> =>
     ipcRenderer.invoke('debug:breakpoint', id, line, enabled),
   debugStop: (id: number): Promise<void> => ipcRenderer.invoke('debug:stop', id),
+  debugInput: (id: number, line: string): Promise<boolean> => ipcRenderer.invoke('debug:input', id, line),
+  onDebugOutput: (cb: (id: number, text: string) => void) => {
+    const listener = (_event: unknown, id: number, text: string) => cb(id, text)
+    ipcRenderer.on('debug:output', listener)
+    return () => ipcRenderer.removeListener('debug:output', listener)
+  },
   onDebugState: (cb: (state: DebugSnapshot) => void) => {
     const listener = (_event: unknown, state: DebugSnapshot) => cb(state)
     ipcRenderer.on('debug:state', listener)

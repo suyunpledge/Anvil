@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { $, bus, el, isChordKey, showFeedback, state } from './core'
+import { $, bus, el, isChordKey, showFeedback, showPanel, state } from './core'
 import { activeTab, editor, isDirty, revealLine, saveActive } from './editor'
 import type { DebugAction, DebugSnapshot } from '../../shared/types'
 
@@ -32,6 +32,32 @@ export function initDebugger(): {
   const closedBreakpoints = new Map<string, number[]>()
   let current: DebugSnapshot | undefined
   let pending = false
+  const input = $('debug-input') as HTMLInputElement
+  const send = $('debug-send') as HTMLButtonElement
+  const output = $('debug-output')
+  let sending = false
+
+  function appendOutput(text: string): void {
+    const follow = output.scrollHeight - output.scrollTop - output.clientHeight < 20
+    output.textContent = ((output.textContent ?? '') + text).slice(-128 * 1024)
+    if (follow) output.scrollTop = output.scrollHeight
+  }
+  window.ide.onDebugOutput((id, text) => {
+    if (current?.id === id) appendOutput(text)
+  })
+  $('debug-input-row').addEventListener('submit', async event => {
+    event.preventDefault()
+    if (!current?.id || send.disabled || sending) return
+    const id = current.id, line = input.value
+    sending = true
+    try {
+      const accepted = await window.ide.debugInput(id, line)
+      if (current?.id !== id) return
+      if (!accepted) showFeedback('调试进程暂未就绪，输入已保留')
+      else if (input.value === line) input.value = ''
+    } catch (error) { note(error) }
+    finally { sending = false }
+  })
 
   const canMark = (): boolean => isSource(activeTab()?.path ?? '')
   const available = (): boolean => isLive(current) || canMark()
@@ -86,6 +112,7 @@ export function initDebugger(): {
     if (!view) return
     $('debug-status').textContent = view.message
     $('debug-status').dataset.phase = view.phase
+    input.disabled = send.disabled = !view.id || (view.phase !== 'running' && view.phase !== 'paused')
     const location = view.location
     $('debug-location').textContent = location
       ? fileName(location.file) + ':' + location.line + (location.functionName ? ' · ' + location.functionName : '')
@@ -201,6 +228,10 @@ export function initDebugger(): {
   }
 
   async function open(): Promise<void> {
+    if (!isLive(current) && !canMark()) return
+    $('debug-console-tab').hidden = false
+    $('console-wrap').classList.remove('collapsed')
+    showPanel('debug')
     if (isLive(current)) {
       pane.hidden = false
       jump(current)
@@ -209,6 +240,8 @@ export function initDebugger(): {
     const tab = activeTab()
     if (!tab || !isSource(tab.path)) return
     const lines = marks(tab.model).map(mark => mark.line)
+    output.textContent = ''
+    input.value = ''
     pane.hidden = false
     current = { id: 0, file: tab.path, phase: 'building', message: '正在保存并构建调试版本…', variables: [] }
     render()

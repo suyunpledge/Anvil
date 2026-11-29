@@ -33,23 +33,14 @@ async function project(name) {
   return dir
 }
 
-test('Windows GDB reads RGB input in its own console, steps past cin and reports variables', {skip:process.platform !== 'win32'}, async () => {
+test('GDB reads RGB input from the IDE console, steps past cin and reports variables', {skip:process.platform !== 'win32'}, async () => {
   const dir = await project('中文调试')
   const file = path.join(dir,'rgb.cpp')
   const source = [
-    '#include <windows.h>', '#include <iostream>',
-    'int main() {',
-    '  DWORD mode, count, processes[8];',
-    '  HANDLE input = GetStdHandle(STD_INPUT_HANDLE);',
-    '  if (!GetConsoleMode(input,&mode) || !GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE),&mode)) return 10;',
-    '  if (GetConsoleProcessList(processes,8) != 1) return 11;',
-    '  for (wchar_t ch : std::wstring(L"1 2 0\\r")) {',
-    '    INPUT_RECORD rec = {}; rec.EventType = KEY_EVENT;',
-    '    auto &key = rec.Event.KeyEvent; key.bKeyDown = TRUE; key.wRepeatCount = 1; key.uChar.UnicodeChar = ch;',
-    '    if (!WriteConsoleInputW(input,&rec,1,&count) || count != 1) return 12;',
-    '  }',
+    '#include <iostream>', '#include <windows.h>', 'int main() {',
+    '  if (IsWindowVisible(GetConsoleWindow()) || GetFileType(GetStdHandle(STD_INPUT_HANDLE))!=FILE_TYPE_PIPE) return 10;',
     '  int r=-1, g=-1, b=-1;',
-    '  std::cout << "RGB: ";',
+    '  std::cout << "RGB: "; std::cerr << "输入";',
     '  std::cin >> r >> g >> b;',
     '  std::cout << r << g << b << std::endl;',
     '  return 0;', '}'
@@ -57,7 +48,8 @@ test('Windows GDB reads RGB input in its own console, steps past cin and reports
   await fs.writeFile(file,source.join('\n'))
   const line = source.findIndex(s=>s.includes('std::cin'))+1
   const events = []
-  const id = debuggerHost.start(file,[line],state=>events.push(state))
+  let output = ''
+  const id = debuggerHost.start(file,[line],state=>events.push(state),(_id,text)=>{output+=text})
   const waitFor = async phase => {
     const deadline = Date.now()+25000
     while (Date.now()<deadline) {
@@ -71,14 +63,45 @@ test('Windows GDB reads RGB input in its own console, steps past cin and reports
   try {
     assert.equal((await waitFor('paused')).location.line,line)
     await debuggerHost.act(id,'next')
+    assert.equal(await debuggerHost.input(id+1,'9 9 9'),false)
+    assert.equal(await debuggerHost.input(id,'1 2 0'),true)
     const next=await waitFor('paused')
     assert.equal(next.location.line,line+1)
     const values=Object.fromEntries(next.variables.map(v=>[v.name,v.value]))
     assert.deepEqual([values.r,values.g,values.b],['1','2','0'])
     await debuggerHost.act(id,'continue')
     assert.equal((await waitFor('ended')).message,'程序执行结束')
+    assert.match(output,/RGB: 输入/)
+    assert.match(output,/120/)
+    assert.equal(await debuggerHost.input(id,'late'),false)
   } finally { debuggerHost.stop(id) }
 })
+test('C debug console accepts separate lines and stops while scanf waits for more',async () => {
+  const dir=await project('交互 C')
+  const file=path.join(dir,'input.c')
+  await fs.writeFile(file,'#include <stdio.h>\nint main(void){ int a,b,c; printf("数字?"); if(scanf("%d %d",&a,&b)!=2) return 1; fprintf(stderr,"合计%d",a+b); return scanf("%d",&c)!=1; }\n')
+  let output='', state
+  const wait=async predicate=>{
+    const end=Date.now()+25000
+    while(!predicate()) {
+      if(state?.phase==='error'||Date.now()>end) throw Error(JSON.stringify({state,output}))
+      await delay(25)
+    }
+  }
+  const id=debuggerHost.start(file,[],s=>{state=s},(_id,text)=>{output+=text})
+  try {
+    await wait(()=>state?.phase==='paused')
+    await debuggerHost.act(id,'continue')
+    await wait(()=>output.includes('数字?'))
+    assert.equal(await debuggerHost.input(id,'1'),true)
+    assert.equal(await debuggerHost.input(id,'2'),true)
+    await wait(()=>output.includes('合计3'))
+    debuggerHost.stop(id)
+    await wait(()=>state?.phase==='ended')
+    assert.equal(state.message,'已停止调试')
+  } finally { debuggerHost.stop(id) }
+})
+
 async function run(file, prompt, input) {
   const events = []
   let sid, supplied = false, resolveExit, rejectExit

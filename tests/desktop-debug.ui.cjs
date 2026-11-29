@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
       if (await read(fn)) return
       await delay(75)
     } while (Date.now()<deadline)
-    throw Error('Timed out: '+fn+' · '+await read(()=>[document.querySelector('#debug-status')?.textContent,document.querySelector('#ide-feedback')?.textContent].join(' ')))
+    throw Error('Timed out: '+fn+' · '+await read(()=>[document.querySelector('#debug-status')?.textContent,document.querySelector('#ide-feedback')?.textContent,document.querySelector('#debug-output')?.textContent,document.querySelector('#debug-input')?.value,document.activeElement?.id].join(' | ')))
   }
   async function drop(files) {
     for (const type of ['dragEnter','dragOver','drop']) {
@@ -62,6 +62,35 @@ app.whenReady().then(async () => {
     await wait(()=>document.querySelector('#debug-status').dataset.phase==='paused')
     key('F5',true)
     await wait(()=>document.querySelector('#debug-status').textContent==='已停止调试')
+    if (process.env.ANVIL_RGB_SOURCE) {
+      const rgb = path.join(project, '1.1.cpp')
+      fs.copyFileSync(process.env.ANVIL_RGB_SOURCE, rgb)
+      await drop([rgb])
+      await wait(async()=> (await window.ide.recentFolders()).lastFile?.endsWith('1.1.cpp'))
+      await start()
+      await wait(()=>document.querySelector('#debug-status').dataset.phase==='paused')
+      assert.match(await read(()=>document.querySelector('#debug-location').textContent), /1\.1\.cpp:8\b/)
+      key('F10')
+      await wait(()=>document.querySelector('#debug-location').textContent.includes('1.1.cpp:9'))
+      await wait(()=>document.querySelector('#debug-output').textContent.includes('请输入RGB数值'))
+      key('F10')
+      await wait(()=>document.querySelector('#debug-status').dataset.phase==='running')
+      assert.equal(await read(()=>document.querySelector('#debug-console').getBoundingClientRect().height>0),true)
+      await read(()=>document.querySelector('#debug-input').focus())
+      await wc.insertText('1 2 0')
+      assert.equal(await read(()=>document.querySelector('#debug-input').value),'1 2 0')
+      await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'})
+      await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
+      await wait(()=>document.querySelector('#debug-location').textContent.includes('1.1.cpp:10'))
+      const vars=await read(()=>Object.fromEntries([...document.querySelectorAll('#debug-values dt')].map(dt=>[dt.textContent,dt.nextElementSibling.textContent])))
+      assert.deepEqual([vars.r,vars.g,vars.b],['1','2','0'])
+      key('F5')
+      await wait(()=>document.querySelector('#debug-status').dataset.phase==='ended')
+      const log=await read(()=>document.querySelector('#debug-output').textContent)
+      for(const value of ['合法颜色','混合色','亮度L=1.5','亮度等级：暗']) assert.ok(log.includes(value),log)
+      assert.equal(await read(()=>document.querySelector('#debug-input').disabled),true)
+      console.log('PASS RGB bottom console, line 10 variables and final output:',JSON.stringify(log))
+    }
     console.log('PASS native folder/file drop, stepping, continue and stop in packaged app')
     app.exit(0)
   } catch (error) { console.error(error); app.exit(1) }
