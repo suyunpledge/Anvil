@@ -15,7 +15,7 @@ module.exports = {
   electronDist: 'node_modules/electron/dist',
   npmRebuild: false,
   directories: { output: 'dist' },
-  files: ['out/**/*', 'resources/icon.ico', '!node_modules/**/*'],
+  files: ['out/**/*', 'resources/icon.ico', 'resources/console-input.py', 'resources/raise-console.js', '!node_modules/**/*'],
   extraResources: [
     tool(tsx, 'tsx'), tool(esbuild, 'esbuild'), tool(native, '@esbuild/win32-x64'),
     tool(packageDir('typescript'), 'typescript'),

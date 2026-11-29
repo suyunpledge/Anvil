@@ -96,12 +96,12 @@ function attachListeners(): void {
   window.addEventListener('dragover', (e) => e.preventDefault())
   window.addEventListener('drop', async (e) => {
     e.preventDefault()
-    const files = Array.from(e.dataTransfer?.files ?? [])
-    if (!files.length) return
-    for (const f of files) {
-      const p = (f as File & { path?: string }).path
-      if (!p) continue
-      await importFile(p)
+    for (const file of Array.from(e.dataTransfer?.files ?? [])) {
+      try {
+        const path = window.ide.pathForDroppedFile(file)
+        if (path) await importFile(path)
+        else showFeedback('无法获取拖入项目的本地路径：' + file.name)
+      } catch (error) { showFeedback('打开失败：' + file.name + ' · ' + String(error)) }
     }
   })
 
@@ -149,9 +149,9 @@ function attachListeners(): void {
   // —— F5 运行；Ctrl+S 保存；Ctrl+` 切终端 ——
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || isChordKey(e) || document.querySelector('dialog[open]')) return
-    if (e.key === 'F5') {
+    if (e.key === 'F5' && !e.shiftKey && !e.altKey && !e.metaKey) {
       e.preventDefault()
-      ;($('btn-run') as HTMLButtonElement).click()
+      if (!e.repeat) $('btn-run').click()
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
       $('btn-save').click()
@@ -298,11 +298,12 @@ async function importFile(p: string): Promise<void> {
   const isDir = await window.ide.isDir(p)
   if (isDir) {
     await openFolder(p)
+    await window.ide.rememberFolder(p)
   } else {
-    await window.ide.rememberFile(p)
     await openFile(p)
-    buildWelcomeRecents()
+    await window.ide.rememberFile(p)
   }
+  buildWelcomeRecents()
 }
 
 // 开始页「最近使用」（实现见 startpage.ts）

@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { $, bus, el, showFeedback, state } from './core'
+import { $, bus, el, isChordKey, showFeedback, state } from './core'
 import { activeTab, editor, isDirty, revealLine, saveActive } from './editor'
 import type { DebugAction, DebugSnapshot } from '../../shared/types'
 
@@ -18,6 +18,14 @@ export function initDebugger(): {
   const pane = $('debug-pane')
   const stop = $('debug-stop') as HTMLButtonElement
   const controls = Array.from(pane.querySelectorAll<HTMLButtonElement>('[data-debug-action]'))
+  const shortcuts = new Map<string, HTMLButtonElement>()
+  const actionKeys: Record<DebugAction, string> = { continue: 'F5', next: 'F10', stepIn: 'F11', stepOut: 'Shift+F11' }
+  for (const button of [...controls, stop]) {
+    const key = button === stop ? 'Shift+F5' : actionKeys[button.dataset.debugAction as DebugAction]
+    shortcuts.set(key, button)
+    button.title = button.textContent?.trim() + ' (' + key + ')'
+    button.setAttribute('aria-keyshortcuts', key)
+  }
   const diagnostic = $('debug-diagnostic') as HTMLDetailsElement
   const executionLine = editor.createDecorationsCollection()
   const breakpoints = new WeakMap<monaco.editor.ITextModel, string[]>()
@@ -149,10 +157,19 @@ export function initDebugger(): {
     }
   })
   window.addEventListener('keydown', (event) => {
-    if (event.key !== 'F9' || event.repeat || event.isComposing || event.ctrlKey || event.metaKey ||
-      event.altKey || event.shiftKey || !canMark() || document.querySelector('dialog[open]')) return
+    if (event.defaultPrevented || isChordKey(event) || event.isComposing || event.ctrlKey || event.metaKey ||
+      event.altKey || document.querySelector('dialog[open]')) return
+    if (event.key === 'F9' && !event.shiftKey && canMark()) {
+      event.preventDefault()
+      if (!event.repeat) void toggleAtCursor().catch(note)
+      return
+    }
+    if (!isLive(current)) return
+    const button = shortcuts.get((event.shiftKey ? 'Shift+' : '') + event.key)
+    if (!button) return
     event.preventDefault()
-    void toggleAtCursor().catch(note)
+    event.stopPropagation()
+    if (!event.repeat && !button.disabled) button.click()
   }, true)
 
   bus.on('tab:active', syncEditor)

@@ -104,7 +104,11 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ]],
   ['导航与项目', [
     ['Ctrl+Shift+N', '新建项目'], ['Alt+← / Alt+→', '向后 / 向前导航'], ['Ctrl+Alt+T', '文档大纲'],
-    ['Ctrl+Shift+O', '跳转到函数 / 类'], ['F5 / Ctrl+F5', '运行'], ['F9', '切换断点（C/C++ 调试）']
+    ['Ctrl+Shift+O', '跳转到函数 / 类'], ['Ctrl+F5', '运行当前文件']
+  ]],
+  ['C/C++ 调试', [
+    ['F9', '切换光标处断点'], ['F5', '在暂停处继续'], ['F10', '单步越过'],
+    ['F11 / Shift+F11', '单步进入 / 跳出'], ['Shift+F5', '结束调试']
   ]]
 ]
 

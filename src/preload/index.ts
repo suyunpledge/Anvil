@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   CompilerInfo,
   DebugAction,
@@ -15,6 +15,7 @@ import type {
 import type { WorkChoice, WorkPreview } from '../shared/types'
 
 const api = {
+  pathForDroppedFile: (file: File): string => webUtils.getPathForFile(file),
   takePendingFiles: (): Promise<string[]> => ipcRenderer.invoke('file:take-pending'),
   onPendingFiles: (cb: () => void) => {
     ipcRenderer.on('file:pending', cb)

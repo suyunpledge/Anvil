@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { app } from 'electron'
 import { GdbMi, str, tuple } from './gdb-mi'
 import { readFileSmart } from './fs-service'
 import { stopProcess } from './process-host'
@@ -23,6 +24,7 @@ interface Session {
 
 let active: Session | undefined
 let nextId = 1
+const runningMessage = process.platform === 'win32' ? '程序运行中 · 请在独立控制台查看输出和输入数据' : '程序运行中…'
 const actions: Record<DebugAction, string> = {
   continue: '-exec-continue',
   next: '-exec-next',
@@ -146,6 +148,20 @@ async function prepare(session: Session, lines: number[]): Promise<void> {
     const gdb = new GdbMi(gdbPath, exe, path.dirname(source), env, (data) => { void paused(session, gdb, data) })
     session.gdb = gdb
     await gdb.command('-gdb-set mi-async on')
+    // GDB's standard streams carry MI commands. Give the Windows inferior its own interactive console.
+    if (process.platform === 'win32') {
+      await gdb.command('-gdb-set new-console on')
+      const helpers = path.join(app.getAppPath(), 'resources')
+      for (const name of ['console-input.py', 'raise-console.js']) {
+        await fs.copyFile(path.join(helpers, name), path.join(directory, name))
+      }
+      // Use Python's Unicode path handling even when the temporary directory contains spaces.
+      const script = JSON.stringify(path.join(directory, 'console-input.py'))
+      const command = 'python import runpy; runpy.run_path(' + script + ')'
+      await gdb.command('-interpreter-exec console ' + JSON.stringify(command)).catch(() => {
+        // Older GDBs without Python retain the normal interactive debug console.
+      })
+    }
     await gdb.command('-gdb-set pagination off')
     await gdb.command('-gdb-set print elements 32')
     if (session.result) return
@@ -155,7 +171,7 @@ async function prepare(session: Session, lines: number[]): Promise<void> {
     }
     if (!lines.length) await gdb.command('-break-insert -t main')
     if (session.result) return
-    update(session, { phase: 'running', message: '程序运行中…' })
+    update(session, { phase: 'running', message: runningMessage })
     await gdb.command('-exec-run')
     await gdb.exited
     if (!session.result) session.result = { phase: 'error', message: 'GDB 意外退出' }
@@ -201,7 +217,7 @@ export async function act(id: number, action: DebugAction): Promise<void> {
   if (!Object.hasOwn(actions, action)) throw new Error('未知的调试操作')
   const { session, gdb } = requirePaused(id)
   const previous = session.view
-  update(session, { phase: 'running', message: '程序运行中…', variables: [], location: undefined, details: undefined })
+  update(session, { phase: 'running', message: runningMessage, variables: [], location: undefined, details: undefined })
   try {
     await gdb.command(actions[action])
   } catch (error) {

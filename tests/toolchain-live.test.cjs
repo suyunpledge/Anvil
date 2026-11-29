@@ -9,11 +9,12 @@ const { setTimeout: delay } = require('node:timers/promises')
 const Module = require('node:module')
 const esbuild = require('esbuild')
 const root = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'anvil-toolchains-'))
-esbuild.buildSync({ entryPoints: ['runner', 'toolchains', 'term-host', 'output-buffer'].map(name => path.join(__dirname, '../src/main', name + '.ts')),
+esbuild.buildSync({ entryPoints: ['runner', 'toolchains', 'term-host', 'output-buffer', 'debug-host'].map(name => path.join(__dirname, '../src/main', name + '.ts')),
   outdir: root, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], logLevel: 'silent' })
 const originalLoad = Module._load
 Module._load = function (name, ...args) { return name === 'electron' ? { app: { getPath: () => root, getAppPath: () => path.resolve(__dirname, '..') } } : originalLoad.call(this, name, ...args) }
 const runner = require(path.join(root, 'runner.js'))
+const debuggerHost = require(path.join(root, 'debug-host.js'))
 const tools = require(path.join(root, 'toolchains.js'))
 const terminal = require(path.join(root, 'term-host.js'))
 const { OutputBuffer } = require(path.join(root, 'output-buffer.js'))
@@ -31,6 +32,53 @@ async function project(name) {
   await fs.mkdir(path.join(dir, '.git'), { recursive: true })
   return dir
 }
+
+test('Windows GDB reads RGB input in its own console, steps past cin and reports variables', {skip:process.platform !== 'win32'}, async () => {
+  const dir = await project('中文调试')
+  const file = path.join(dir,'rgb.cpp')
+  const source = [
+    '#include <windows.h>', '#include <iostream>',
+    'int main() {',
+    '  DWORD mode, count, processes[8];',
+    '  HANDLE input = GetStdHandle(STD_INPUT_HANDLE);',
+    '  if (!GetConsoleMode(input,&mode) || !GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE),&mode)) return 10;',
+    '  if (GetConsoleProcessList(processes,8) != 1) return 11;',
+    '  for (wchar_t ch : std::wstring(L"1 2 0\\r")) {',
+    '    INPUT_RECORD rec = {}; rec.EventType = KEY_EVENT;',
+    '    auto &key = rec.Event.KeyEvent; key.bKeyDown = TRUE; key.wRepeatCount = 1; key.uChar.UnicodeChar = ch;',
+    '    if (!WriteConsoleInputW(input,&rec,1,&count) || count != 1) return 12;',
+    '  }',
+    '  int r=-1, g=-1, b=-1;',
+    '  std::cout << "RGB: ";',
+    '  std::cin >> r >> g >> b;',
+    '  std::cout << r << g << b << std::endl;',
+    '  return 0;', '}'
+  ]
+  await fs.writeFile(file,source.join('\n'))
+  const line = source.findIndex(s=>s.includes('std::cin'))+1
+  const events = []
+  const id = debuggerHost.start(file,[line],state=>events.push(state))
+  const waitFor = async phase => {
+    const deadline = Date.now()+25000
+    while (Date.now()<deadline) {
+      const state=events.shift()
+      if (!state) { await delay(30); continue }
+      if (state.phase===phase) return state
+      assert.ok(!['ended','error'].includes(state.phase),JSON.stringify(state))
+    }
+    assert.fail('调试超时 '+phase)
+  }
+  try {
+    assert.equal((await waitFor('paused')).location.line,line)
+    await debuggerHost.act(id,'next')
+    const next=await waitFor('paused')
+    assert.equal(next.location.line,line+1)
+    const values=Object.fromEntries(next.variables.map(v=>[v.name,v.value]))
+    assert.deepEqual([values.r,values.g,values.b],['1','2','0'])
+    await debuggerHost.act(id,'continue')
+    assert.equal((await waitFor('ended')).message,'程序执行结束')
+  } finally { debuggerHost.stop(id) }
+})
 async function run(file, prompt, input) {
   const events = []
   let sid, supplied = false, resolveExit, rejectExit
