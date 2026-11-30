@@ -225,6 +225,7 @@ function registerIpc(): void {
     if (!event.sender.isDestroyed()) event.sender.send('debug:output', id, text)
   }))
   ipcMain.handle('debug:input', (_event, id: number, line: string) => debug.input(id, line))
+  ipcMain.handle('debug:watch', (_event, id: number, action: 'add' | 'remove', expression: string) => debug.changeWatch(id, action, expression))
   ipcMain.handle('debug:action', (_event, id: number, action: Parameters<typeof debug.act>[1]) => debug.act(id, action))
   ipcMain.handle('debug:breakpoint', (_event, id: number, line: number, enabled: boolean) => debug.setBreakpoint(id, line, enabled))
   ipcMain.handle('debug:stop', (_event, id: number) => debug.stop(id))

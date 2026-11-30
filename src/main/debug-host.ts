@@ -8,7 +8,7 @@ import { openDebugConsole } from './debug-console'
 import { readFileSmart } from './fs-service'
 import { stopProcess } from './process-host'
 import { languageKind, resolveCompiler, resolveGdb, toolEnvironment } from './toolchains'
-import type { DebugAction, DebugSnapshot } from '../shared/types'
+import type { DebugAction, DebugSnapshot, DebugWatch } from '../shared/types'
 
 type Result = Pick<DebugSnapshot, 'phase' | 'message' | 'details'>
 type MiFields = Awaited<ReturnType<GdbMi['command']>>
@@ -22,6 +22,7 @@ interface Session {
   result?: Result
   breakpoints: Map<number, string>
   busy: boolean
+  frameOptions: string
 }
 
 let active: Session | undefined
@@ -91,6 +92,15 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+async function evaluateWatch(gdb: GdbMi, frameOptions: string, expression: string): Promise<DebugWatch> {
+  try {
+    const result = await gdb.command('-data-evaluate-expression' + frameOptions + ' ' + JSON.stringify('(' + expression + ')'))
+    return {expression, value: str(result.value).slice(0, 4000)}
+  } catch (error) {
+    return {expression, error: message(error)}
+  }
+}
+
 async function paused(session: Session, gdb: GdbMi, data: MiFields): Promise<void> {
   if (session.result) return
   const reason = str(data.reason)
@@ -116,10 +126,10 @@ async function paused(session: Session, gdb: GdbMi, data: MiFields): Promise<voi
     ? '收到信号 ' + str(data['signal-name']) : '已暂停'
   let variables: DebugSnapshot['variables'] = []
   let details: string | undefined
+  const thread = str(data['thread-id'])
+  session.frameOptions = /^\d+$/.test(thread) ? ' --thread ' + thread + ' --frame 0' : ''
   try {
-    const thread = str(data['thread-id'])
-    const flag = /^\d+$/.test(thread) ? ' --thread ' + thread : ''
-    const result = await gdb.command('-stack-list-variables' + flag + ' --all-values')
+    const result = await gdb.command('-stack-list-variables' + session.frameOptions + ' --all-values')
     if (Array.isArray(result.variables)) {
       variables = result.variables.slice(0, 150).map((entry) => {
         const item = tuple(entry)
@@ -129,7 +139,9 @@ async function paused(session: Session, gdb: GdbMi, data: MiFields): Promise<voi
   } catch (error) {
     details = '局部变量读取失败：' + message(error)
   }
-  if (!session.result) update(session, { phase: 'paused', message: status, location, variables, details })
+  if (session.result) return
+  const watches = await Promise.all(session.view.watches.map(w => evaluateWatch(gdb, session.frameOptions, w.expression)))
+  if (!session.result) update(session, { phase: 'paused', message: status, location, variables, details, watches })
 }
 
 async function prepare(session: Session, lines: number[], output: (text: string) => void): Promise<void> {
@@ -162,6 +174,7 @@ async function prepare(session: Session, lines: number[], output: (text: string)
     await gdb.command('-gdb-set mi-async on')
     if (process.platform === 'win32') await gdb.command('-gdb-set new-console off')
     await gdb.command('-gdb-set pagination off')
+    await gdb.command('-gdb-set may-call-functions off')
     await gdb.command('-gdb-set print elements 32')
     if (session.result) return
     for (const line of lines) {
@@ -197,8 +210,8 @@ export function start(file: string, requested: number[], emit: Session['emit'], 
   if (lines.length > 100) throw new Error('单个文件最多设置 100 个断点')
   const id = nextId++
   const session: Session = {
-    view: { id, file, phase: 'building', message: '正在构建调试版本…', variables: [] },
-    emit, breakpoints: new Map(), busy: false
+    view: { id, file, phase: 'building', message: '正在构建调试版本…', variables: [], watches: [] },
+    emit, breakpoints: new Map(), busy: false, frameOptions: ''
   }
   active = session
   setImmediate(() => { void prepare(session, lines, text => output(id, text)) })
@@ -218,6 +231,32 @@ function requirePaused(id: number): { session: Session; gdb: GdbMi } {
     throw new Error('请等待程序在断点或单步位置暂停')
   }
   return { session, gdb: session.gdb }
+}
+
+export async function changeWatch(id: number, action: 'add' | 'remove', raw: string): Promise<DebugWatch[]> {
+  const { session, gdb } = requirePaused(id)
+  const expression = typeof raw === 'string' ? raw.trim() : ''
+  const entries = session.view.watches
+  let watches: DebugWatch[]
+  if (action === 'remove') {
+    watches = entries.filter(w => w.expression !== expression)
+  } else {
+    if (action !== 'add' || !expression || expression.length > 256) throw new Error('请输入 1 至 256 个字符的表达式')
+    if (entries.some(w => w.expression === expression)) return entries
+    if (entries.length >= 32) throw new Error('最多可监视 32 个表达式')
+    // Permit comparisons, but never repeat assignments or increments while stepping.
+    if (!/^[\p{L}\p{M}\p{N}_ .()[\]+*/%&|^~!<>=?:-]+$/u.test(expression) ||
+        /(?:\+\+|--|<<=|>>=|\b(?:new|delete|operator|and_eq|or_eq|xor_eq)\b)/.test(expression) ||
+        expression.replace(/==|!=|<=|>=/g, '').includes('=')) throw new Error('请使用只读表达式，例如 r、r + g 或 arr[i]')
+    session.busy = true
+    try {
+      const watch = await evaluateWatch(gdb, session.frameOptions, expression)
+      if (session.result) throw new Error('调试已结束')
+      watches = [...entries, watch]
+    } finally { session.busy = false }
+  }
+  session.view = { ...session.view, watches }
+  return watches
 }
 
 export async function act(id: number, action: DebugAction): Promise<void> {

@@ -193,6 +193,15 @@
           <button class="tb-btn" type="button" data-debug-action="stepOut" disabled><i data-ic="stepOut"></i><span>单步跳出</span></button>
           <button id="debug-stop" class="tb-btn stop" type="button" disabled><i data-ic="stop"></i><span>结束调试</span></button>
         </div>
+        <section class="debug-variables" aria-labelledby="watch-heading">
+          <h3 id="watch-heading">监视表达式</h3>
+          <form id="watch-form">
+            <input id="watch-expression" aria-label="监视表达式" placeholder="表达式，如 r + g" maxlength="256" autocomplete="off" spellcheck="false" disabled />
+            <button id="watch-add" type="submit" class="mini-btn" disabled>添加</button>
+          </form>
+          <p id="watch-feedback" role="status"></p>
+          <ul id="watch-list"></ul>
+        </section>
         <section class="debug-variables" aria-labelledby="debug-variables-title">
           <h3 id="debug-variables-title">局部变量和参数</h3>
           <p id="debug-empty"></p>

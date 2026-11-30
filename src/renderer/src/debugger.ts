@@ -36,6 +36,32 @@ export function initDebugger(): {
   const send = $('debug-send') as HTMLButtonElement
   const output = $('debug-output')
   let sending = false
+  const watchField = $('watch-expression') as HTMLInputElement
+  const watchAdd = $('watch-add') as HTMLButtonElement
+  async function changeWatch(action: 'add' | 'remove', expression: string): Promise<void> {
+    if (current?.phase !== 'paused' || pending) return
+    const id = current.id
+    pending = true
+    $('watch-feedback').textContent = ''
+    render()
+    try {
+      const watches = await window.ide.debugWatch(id, action, expression)
+      if (current.id === id && current.phase === 'paused') {
+        current = { ...current, watches }
+        if (action === 'add') watchField.value = ''
+      }
+    } catch (error) {
+      $('watch-feedback').textContent = String(error).replace(/^.*?Error invoking remote method '[^']+': (?:Error: )?/, '')
+    } finally {
+      pending = false
+      render()
+      if (action === 'add' && current?.id === id && current.phase === 'paused') watchField.focus()
+    }
+  }
+  $('watch-form').addEventListener('submit', event => {
+    event.preventDefault()
+    if (watchField.value.trim()) void changeWatch('add', watchField.value)
+  })
 
   function appendOutput(text: string): void {
     const follow = output.scrollHeight - output.scrollTop - output.clientHeight < 20
@@ -120,6 +146,20 @@ export function initDebugger(): {
     $('debug-location').title = location?.file ?? view.file
     for (const button of controls) button.disabled = view.phase !== 'paused' || pending
     stop.disabled = !isLive(view) || !view.id || view.phase === 'stopping'
+    watchField.disabled = watchAdd.disabled = view.phase !== 'paused' || pending
+    $('watch-list').replaceChildren(...view.watches.map(watch => {
+      const row = el('li')
+      const unavailable = view.phase === 'paused' && watch.error
+      const value = el('span', '', view.phase !== 'paused' ? '—' : unavailable ? '不可用' : watch.value ?? '—')
+      if (unavailable) value.title = unavailable
+      const remove = el('button', 'mini-btn', '×') as HTMLButtonElement
+      remove.type = 'button'
+      remove.setAttribute('aria-label', '移除监视 ' + watch.expression)
+      remove.disabled = watchAdd.disabled
+      remove.onclick = () => void changeWatch('remove', watch.expression)
+      row.append(el('code', '', watch.expression), value, remove)
+      return row
+    }))
     $('debug-empty').textContent = view.variables.length ? '' : view.phase === 'paused' ? '当前没有可显示的变量' : '程序暂停后显示变量'
     $('debug-values').replaceChildren(...view.variables.map((item) => {
       const row = el('div', 'debug-variable')
@@ -243,7 +283,9 @@ export function initDebugger(): {
     output.textContent = ''
     input.value = ''
     pane.hidden = false
-    current = { id: 0, file: tab.path, phase: 'building', message: '正在保存并构建调试版本…', variables: [] }
+    watchField.value = ''
+    $('watch-feedback').textContent = ''
+    current = { id: 0, file: tab.path, phase: 'building', message: '正在保存并构建调试版本…', variables: [], watches: [] }
     render()
     try {
       if (isDirty(tab)) await saveActive()

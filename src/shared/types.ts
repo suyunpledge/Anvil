@@ -66,6 +66,12 @@ export interface RunStartResult {
 export type DebugAction = 'continue' | 'next' | 'stepIn' | 'stepOut'
 export type DebugPhase = 'building' | 'running' | 'paused' | 'stopping' | 'ended' | 'error'
 
+export interface DebugWatch {
+  expression: string
+  value?: string
+  error?: string
+}
+
 export interface DebugSnapshot {
   id: number
   file: string
@@ -73,6 +79,7 @@ export interface DebugSnapshot {
   message: string
   location?: { file: string; line: number; functionName: string }
   variables: Array<{ name: string; value: string; argument: boolean }>
+  watches: DebugWatch[]
   details?: string
 }
 

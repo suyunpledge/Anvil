@@ -3,6 +3,7 @@ import type {
   CompilerInfo,
   DebugAction,
   DebugSnapshot,
+  DebugWatch,
   ExitInfo,
   FsEntry,
   OutChunk,
@@ -59,6 +60,8 @@ const api = {
     ipcRenderer.invoke('debug:breakpoint', id, line, enabled),
   debugStop: (id: number): Promise<void> => ipcRenderer.invoke('debug:stop', id),
   debugInput: (id: number, line: string): Promise<boolean> => ipcRenderer.invoke('debug:input', id, line),
+  debugWatch: (id: number, action: 'add' | 'remove', expression: string): Promise<DebugWatch[]> =>
+    ipcRenderer.invoke('debug:watch', id, action, expression),
   onDebugOutput: (cb: (id: number, text: string) => void) => {
     const listener = (_event: unknown, id: number, text: string) => cb(id, text)
     ipcRenderer.on('debug:output', listener)
