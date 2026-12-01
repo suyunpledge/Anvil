@@ -2,6 +2,7 @@ import './ui.css'
 import { $, el, bus, showFeedback, showPanel, state, isChordKey, type PanelName } from './core'
 import { initExplorer, openFolder } from './explorer'
 import { initCursorStatus, saveActive, openFile, revealLine } from './editor'
+import { initCloseReview } from './close-review'
 import { initRun } from './runpanel'
 import { initAnvilPanel } from './anvilpanel'
 import { initTerminal, activateTerminal } from './terminal'
@@ -39,6 +40,7 @@ async function bootstrap(): Promise<void> {
   // 图标先挂上（纯展示，失败也不影响功能）
   try { hydrateIcons() } catch (e) { console.error('[bootstrap] icons 失败：', e) }
   // 监听器先挂，后续初始化任何一步失败都不影响按钮可用
+  initCloseReview()
   attachListeners()
   await step('explorer', () => initExplorer())
   await step('cursor', () => initCursorStatus())

@@ -30,6 +30,7 @@ export function initDebugger(): {
   const executionLine = editor.createDecorationsCollection()
   const breakpoints = new WeakMap<monaco.editor.ITextModel, string[]>()
   const closedBreakpoints = new Map<string, number[]>()
+  let previousValues = new Map<string, string | undefined>()
   let current: DebugSnapshot | undefined
   let pending = false
   const input = $('debug-input') as HTMLInputElement
@@ -153,7 +154,13 @@ export function initDebugger(): {
       const row = el('li')
       const unavailable = view.phase === 'paused' && watch.error
       const value = el('span', '', view.phase !== 'paused' ? '—' : unavailable ? '不可用' : watch.value ?? '—')
+      const previous = previousValues.get(watch.expression)
       if (unavailable) value.title = unavailable
+      else if (view.phase === 'paused' && previous !== undefined && watch.value !== undefined && previous !== watch.value) {
+        value.className = 'watch-changed'
+        value.title = '上次暂停时为 ' + previous
+        value.setAttribute('aria-label', value.textContent + '，' + value.title)
+      }
       const remove = el('button', 'mini-btn', '×') as HTMLButtonElement
       remove.type = 'button'
       remove.setAttribute('aria-label', '移除监视 ' + watch.expression)
@@ -245,6 +252,9 @@ export function initDebugger(): {
   bus.on('tabs:changed', () => { if (!activeTab()) syncEditor() })
   window.ide.onDebugState((view) => {
     if (!current || (current.id !== view.id && (current.id !== 0 || current.file !== view.file))) return
+    if (current.phase === 'paused' && view.phase === 'running') {
+      previousValues = new Map(current.watches.map(w => [w.expression, w.value]))
+    }
     current = view
     render()
     if (view.phase === 'paused') jump(view)
@@ -285,6 +295,7 @@ export function initDebugger(): {
     output.textContent = ''
     input.value = ''
     pane.hidden = false
+    previousValues.clear()
     watchField.value = ''
     $('watch-feedback').textContent = ''
     current = { id: 0, file: tab.path, phase: 'building', message: '正在保存并构建调试版本…', variables: [], watches: [] }

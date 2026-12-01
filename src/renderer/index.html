@@ -274,6 +274,16 @@
       <span id="st-lang" hidden></span>
     </footer>
   </div>
+  <dialog id="close-review" aria-labelledby="close-review-title">
+    <h3 id="close-review-title">保存未保存的文件？</h3>
+    <ul id="close-review-files"></ul>
+    <p id="close-review-error" role="alert"></p>
+    <footer>
+      <button type="button" class="mini-btn" id="close-stay" autofocus>继续编辑</button>
+      <button type="button" class="mini-btn" id="close-discard">放弃修改</button>
+      <button type="button" class="mini-btn" id="close-save">全部保存</button>
+    </footer>
+  </dialog>
   <dialog id="verify-dialog" aria-labelledby="verify-title">
     <form method="dialog">
       <h3 id="verify-title">验证运行</h3>

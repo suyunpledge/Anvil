@@ -19,6 +19,10 @@ import type { WorkChoice, WorkPreview } from '../shared/types'
 const api = {
   pathForDroppedFile: (file: File): string => webUtils.getPathForFile(file),
   takePendingFiles: (): Promise<string[]> => ipcRenderer.invoke('file:take-pending'),
+  resumeUnload: (action: 'close' | 'reload'): void => ipcRenderer.send('window:resume-unload', action),
+  onReviewUnload: (cb: (action: 'close' | 'reload') => void) => {
+    ipcRenderer.on('window:review-unload', (_event, action) => cb(action))
+  },
   onPendingFiles: (cb: () => void) => {
     ipcRenderer.on('file:pending', cb)
     return () => ipcRenderer.removeListener('file:pending', cb)

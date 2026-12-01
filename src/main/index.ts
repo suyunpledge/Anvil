@@ -58,6 +58,13 @@ function createWindow(): void {
       spellcheck: false
     }
   })
+  const contents = win.webContents
+  let closing = false
+  win.on('close', () => { closing = true })
+  contents.on('will-prevent-unload', () => {
+    contents.send('window:review-unload', closing ? 'close' : 'reload')
+    closing = false
+  })
   win.on('ready-to-show', () => { console.error('[main-bc] ready-to-show'); win?.show() })
   // 渲染层诊断：加载失败/控制台错误/渲染进程崩溃全部落日志
   win.webContents.on('did-fail-load', (_e, code, desc, url) =>
@@ -123,7 +130,7 @@ app.on('window-all-closed', () => {
   app.quit()
 })
 
-app.on('before-quit', () => {
+app.on('will-quit', () => {
   cancelChat?.()
   debug.shutdown()
   runner.shutdownAll()
@@ -131,6 +138,11 @@ app.on('before-quit', () => {
 })
 
 function registerIpc(): void {
+  ipcMain.on('window:resume-unload', (event, action: unknown) => {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return
+    if (action === 'close') win.close()
+    if (action === 'reload') win.webContents.reload()
+  })
   ipcMain.handle('file:take-pending', () => {
     const files = [...pendingFiles]
     pendingFiles.clear()

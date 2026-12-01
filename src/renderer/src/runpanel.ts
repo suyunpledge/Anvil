@@ -1,5 +1,5 @@
 import { $, bus, el, showFeedback, showPanel, setStatus } from './core'
-import { saveActive, isDirty, activeTab, revealLine } from './editor'
+import { saveActive, isDirty, activeTab, openFile, revealLine } from './editor'
 import { beginRun, runStderr } from './problems'
 import { languageKind, languageNames } from '../../shared/languages'
 import type { CompilerInfo, OutChunk, ExitInfo, RunCase } from '../../shared/types'
@@ -87,12 +87,15 @@ export async function initRun(): Promise<void> {
     void launch(sample)
   })
   $('btn-run').addEventListener('click', () => void launch())
-  async function launch(sample?: RunCase): Promise<void> {
+  async function launch(sample?: RunCase, file?: string): Promise<void> {
     if (startingRun || runSid !== null) return
     startingRun = true
     const button = $('btn-run') as HTMLButtonElement
     button.disabled = true
-    try { await doRun(sample) }
+    try {
+      if (file) await openFile(file)
+      await doRun(sample)
+    }
     catch (error) {
       $('console-wrap').classList.remove('collapsed')
       out('[启动失败] ' + String(error), 'co-err')
@@ -168,6 +171,11 @@ export async function initRun(): Promise<void> {
         const title = passed ? '验证通过' : '验证失败'
         out(title + ' · ' + message, passed ? 'co-ok' : 'co-err')
         setStatus(title, 9000, passed ? 'ok' : 'error')
+        const retry = el('button', 'mini-btn', '重跑此用例') as HTMLButtonElement
+        retry.title = '使用当前代码验证 ' + context.file
+        retry.onclick = () => void launch(context.sample, context.file)
+        $('console-out').append(retry)
+        retry.scrollIntoView({ block: 'nearest' })
         if (!passed) {
           const button = el('button', 'mini-btn', '交给 AI 排查') as HTMLButtonElement
           const snippet = (text: string) => text.length > 1000 ? text.slice(0, 1000) + '…' : text

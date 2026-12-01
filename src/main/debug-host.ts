@@ -26,6 +26,9 @@ interface Session {
 }
 
 let active: Session | undefined
+// Only expressions survive a restart of the debuggee. Each pause reads fresh values.
+const watchLists = new Map<string, string[]>()
+const watchKey = (file: string): string => process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file)
 let nextId = 1
 const runningMessage = '程序运行中 · 可在底部调试控制台输入'
 const actions: Record<DebugAction, string> = {
@@ -210,8 +213,9 @@ export function start(file: string, requested: number[], emit: Session['emit'], 
   const lines = [...new Set(requested.filter(line => Number.isSafeInteger(line) && line > 0))]
   if (lines.length > 100) throw new Error('单个文件最多设置 100 个断点')
   const id = nextId++
+  const watches = (watchLists.get(watchKey(file)) ?? []).map(expression => ({ expression }))
   const session: Session = {
-    view: { id, file, phase: 'building', message: '正在构建调试版本…', variables: [], watches: [] },
+    view: { id, file, phase: 'building', message: '正在构建调试版本…', variables: [], watches },
     emit, breakpoints: new Map(), busy: false, frameOptions: ''
   }
   active = session
@@ -256,6 +260,10 @@ export async function changeWatch(id: number, action: 'add' | 'remove', raw: str
       watches = [...entries, watch]
     } finally { session.busy = false }
   }
+  const key = watchKey(session.view.file)
+  watchLists.delete(key)
+  if (watches.length) watchLists.set(key, watches.map(w => w.expression))
+  if (watchLists.size > 64) watchLists.delete(watchLists.keys().next().value!)
   session.view = { ...session.view, watches }
   return watches
 }
