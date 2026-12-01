@@ -88,6 +88,7 @@ export function initToolbox(options: {
       } }
     ],
     调试: [
+      { title: '验证运行…', available: hasFile, run: () => bus.emit('run:verify') },
       { title: '调试当前 C/C++ 文件', available: options.debug.available, run: options.debug.open },
       { title: '切换光标处断点', shortcut: 'F9', available: options.debug.canMark, run: options.debug.toggleAtCursor }
     ],

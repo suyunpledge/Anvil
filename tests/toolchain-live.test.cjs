@@ -112,7 +112,7 @@ test('C debug console accepts separate lines and stops while scanf waits for mor
   } finally { debuggerHost.stop(id) }
 })
 
-async function run(file, prompt, input) {
+async function run(file, prompt, input, sample) {
   const events = []
   let sid, supplied = false, resolveExit, rejectExit
   const completed = new Promise((resolve, reject) => { resolveExit = resolve; rejectExit = reject })
@@ -125,7 +125,7 @@ async function run(file, prompt, input) {
         supplied = true
         assert.equal(runner.sendInput(sid, input), true)
       }
-    }, need => { throw new Error('Missing toolchain: ' + need) })
+    }, need => { throw new Error('Missing toolchain: ' + need) }, sample)
     sid = started.sid
     assert.ok(started.compiler, started.reason)
     const exit = await completed
@@ -136,6 +136,24 @@ async function run(file, prompt, input) {
       err: events.filter(e => e.stream === 'stderr').map(e => e.text).join('') }
   } finally { clearTimeout(timer) }
 }
+
+test('verification compares only stdout, closes stdin, and reports failures before the next run', async () => {
+  const file = path.join(await project('验证运行'), 'verify.js')
+  const check = async (source, input, expected) => {
+    await fs.writeFile(file, source)
+    return (await run(file, null, null, { input, expected })).exit.verdict
+  }
+  const echo = 'process.stderr.write("notice");process.stdin.pipe(process.stdout)'
+  assert.equal((await check(echo, '甲\r\n乙\n', '甲\n乙')).passed, true)
+  assert.equal((await check(echo, '\n', '')).passed, false)
+  const mismatch = await check(echo, '甲\n乙 ', '甲\n乙')
+  assert.equal(mismatch.passed, false)
+  assert.match(mismatch.message, /第 2 行不同/)
+  assert.equal((await check('process.exit(7)', '', '')).passed, false)
+  assert.match((await check('process.stdout.write("x".repeat(200000))', '', '')).message, /超过/)
+  assert.match((await check('setInterval(()=>{},1000)', '', '')).message, /15 秒/)
+  assert.equal((await check(echo, '', '')).passed, true)
+})
 
 test('discovers all seven configured language toolchains', async () => {
   const found = await runner.detectCompilers(true)

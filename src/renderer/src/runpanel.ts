@@ -1,13 +1,14 @@
-import { $, el, showPanel, setStatus } from './core'
-import { saveActive, activeTab, revealLine } from './editor'
+import { $, bus, el, showFeedback, showPanel, setStatus } from './core'
+import { saveActive, isDirty, activeTab, revealLine } from './editor'
 import { beginRun, runStderr } from './problems'
 import { languageKind, languageNames } from '../../shared/languages'
-import type { CompilerInfo, OutChunk, ExitInfo } from '../../shared/types'
+import type { CompilerInfo, OutChunk, ExitInfo, RunCase } from '../../shared/types'
 
 // —— 一键运行 + 输出控制台 + 报错跳行 ——
 
 let runSid: number | null = null
 let startingRun = false
+let checking: { file: string; sample: RunCase; diagnostics: string } | undefined
 
 const GCC_RE = /^(.+?):(\d+):(\d+):\s*(error|warning|note|fatal error):\s*(.+)$/gm
 
@@ -63,12 +64,35 @@ export async function initRun(): Promise<void> {
   status.onclick = () => void checkEnvironment(true)
   void checkEnvironment(false)
 
-  $('btn-run').addEventListener('click', async () => {
+  const dialog = $('verify-dialog') as HTMLDialogElement
+  const sampleInput = $('verify-input') as HTMLTextAreaElement
+  const expected = $('verify-expected') as HTMLTextAreaElement
+  const samples = new WeakMap<NonNullable<ReturnType<typeof activeTab>>['model'], RunCase>()
+  let selected: ReturnType<typeof activeTab>
+  bus.on('run:verify', () => {
+    if (startingRun || runSid !== null) { showFeedback('请先停止当前运行'); return }
+    selected = activeTab()
+    if (!selected || !languageKind(selected.path)) { showFeedback('请打开支持运行的源文件'); return }
+    const sample = samples.get(selected.model)
+    sampleInput.value = sample?.input ?? ''
+    expected.value = sample?.expected ?? ''
+    dialog.returnValue = ''
+    dialog.showModal()
+  })
+  $('verify-cancel').onclick = () => dialog.close()
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue !== 'run' || !selected || activeTab() !== selected) return
+    const sample = { input: sampleInput.value, expected: expected.value }
+    samples.set(selected.model, sample)
+    void launch(sample)
+  })
+  $('btn-run').addEventListener('click', () => void launch())
+  async function launch(sample?: RunCase): Promise<void> {
     if (startingRun || runSid !== null) return
     startingRun = true
     const button = $('btn-run') as HTMLButtonElement
     button.disabled = true
-    try { await doRun() }
+    try { await doRun(sample) }
     catch (error) {
       $('console-wrap').classList.remove('collapsed')
       out('[启动失败] ' + String(error), 'co-err')
@@ -76,7 +100,7 @@ export async function initRun(): Promise<void> {
       startingRun = false
       button.disabled = runSid !== null
     }
-  })
+  }
   $('btn-stop').addEventListener('click', () => {
     if (runSid !== null) void window.ide.killRun(runSid)
   })
@@ -92,25 +116,35 @@ export async function initRun(): Promise<void> {
     if (runSid !== null) ($('console-input') as HTMLInputElement).focus()
   })
 
-  const send = (): void => {
+  let sending = false
+  const send = async (): Promise<void> => {
     const input = $('console-input') as HTMLInputElement
     const v = input.value
-    if (runSid === null) return
+    if (runSid === null || sending || checking) return
     if (!v && document.activeElement !== input) return
-    // 空行也发送：等待输入的程序（scanf 陏 getchar）可以用空行继续
-    out(v === '' ? '' : v, 'co-dim')
-    void window.ide.sendInput(runSid, v)
-    input.value = ''
+    const sid = runSid
+    sending = true
+    try {
+      const accepted = await window.ide.sendInput(sid, v)
+      if (sid !== runSid) return
+      if (!accepted) { showFeedback('程序尚未接收输入，内容已保留'); return }
+      out(v, 'co-dim')
+      if (input.value === v) input.value = ''
+    } catch (error) { showFeedback(String(error)) }
+    finally { sending = false }
   }
   $('console-send').addEventListener('click', send)
   $('console-input').addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).key === 'Enter') send()
+    if (e.key === 'Enter' && !e.isComposing && !e.repeat) void send()
   })
 
   window.ide.onRunOut((chunk: OutChunk) => {
     if (runSid !== null && !('code' in chunk) && chunk.sid === runSid) {
       const c = chunk as { text: string; stream: string }
-      if (c.stream === 'stderr') runStderr(c.text)
+      if (c.stream === 'stderr') {
+        runStderr(c.text)
+        if (checking) checking.diagnostics = (checking.diagnostics + c.text).slice(-1500)
+      }
       if (c.stream === 'stderr' && /:\d+:\d+:\s*(fatal )?(error|warning):/.test(c.text)) {
         renderCompilerErrors(c.text)
       } else {
@@ -125,6 +159,26 @@ export async function initRun(): Promise<void> {
         info.code === 0 ? 'co-ok' : 'co-dim'
       )
       setRunning(false)
+      ;($('console-input') as HTMLInputElement).disabled = false
+      ;($('console-send') as HTMLButtonElement).disabled = false
+      const context = checking
+      checking = undefined
+      if (info.verdict && context) {
+        const { passed, message } = info.verdict
+        const title = passed ? '验证通过' : '验证失败'
+        out(title + ' · ' + message, passed ? 'co-ok' : 'co-err')
+        setStatus(title, 9000, passed ? 'ok' : 'error')
+        if (!passed) {
+          const button = el('button', 'mini-btn', '交给 AI 排查') as HTMLButtonElement
+          const snippet = (text: string) => text.length > 1000 ? text.slice(0, 1000) + '…' : text
+          const report = ['请分析这次验证失败的原因。', '文件 ' + context.file, '标准输入', snippet(context.sample.input),
+            '预期标准输出', snippet(context.sample.expected), message, '退出码 ' + (info.code ?? '无'), context.diagnostics].join('\n')
+          button.onclick = () => bus.emit('ai:diagnose', report)
+          $('console-out').append(button)
+          button.scrollIntoView({block: 'nearest'})
+        }
+        return
+      }
       if (info.code === 0) setStatus('运行完成', 6000, 'ok')
       else setStatus(`运行结束（退出码 ${info.code ?? '被终止'}）——有报错可看「问题」面板`, 9000, 'error')
     }
@@ -143,7 +197,7 @@ export async function initRun(): Promise<void> {
   })
 }
 
-async function doRun(): Promise<void> {
+async function doRun(sample?: RunCase): Promise<void> {
   const tab = activeTab()
   showPanel('out')
   if (!tab) {
@@ -158,11 +212,11 @@ async function doRun(): Promise<void> {
     return
   }
   clearOut()
-  out(`—— 运行 ${tab.path.split(/[\\/]/).pop()} ——`, 'co-dim')
-  const saved = await saveActive()
+  out(`—— ${sample ? '验证' : '运行'} ${tab.path.split(/[\\/]/).pop()} ——`, 'co-dim')
+  const saved = isDirty(tab) ? await saveActive() : tab.path
   if (!saved) return
   beginRun(saved)
-  const r = await window.ide.startRun(saved)
+  const r = await window.ide.startRun(saved, sample)
   if (r.compiler) {
     out(
       r.compiler.kind === 'java'
@@ -170,6 +224,9 @@ async function doRun(): Promise<void> {
         : `使用 ${r.compiler.kind === 'g++' || r.compiler.kind === 'gcc' ? 'GCC' : r.compiler.kind}：${r.compiler.version}`,
       'co-dim'
     )
+    checking = sample ? { file: saved, sample, diagnostics: '' } : undefined
+    ;($('console-input') as HTMLInputElement).disabled = !!sample
+    ;($('console-send') as HTMLButtonElement).disabled = !!sample
     setRunning(true, r.sid)
   } else {
     out(`[无法运行] ${r.reason ?? '没有可用的编译器/解释器'}`, 'co-err')
@@ -181,10 +238,10 @@ export function renderCompilerErrors(text: string): void {
   const box = $('console-out')
   GCC_RE.lastIndex = 0
   let m: RegExpExecArray | null
-  let found = false
+  let offset = 0
   while ((m = GCC_RE.exec(text)) !== null) {
-    if (found && m.index === GCC_RE.lastIndex) GCC_RE.lastIndex++
-    found = true
+    if (m.index > offset) out(text.slice(offset, m.index), 'co-err')
+    offset = GCC_RE.lastIndex
     const [, file, line, col, level, msg] = m
     const row = el('div', 'co-err')
     const link = el('span', 'err-link', `${file.split(/[\\/]/).pop()}:${line}:${col}`)
@@ -193,6 +250,8 @@ export function renderCompilerErrors(text: string): void {
     })
     row.append(link, document.createTextNode(` ${level}: ${msg}`))
     box.append(row)
+    while (box.childElementCount > 500) box.firstElementChild?.remove()
   }
+  if (offset < text.length) out(text.slice(offset), 'co-err')
   box.scrollTop = box.scrollHeight
 }

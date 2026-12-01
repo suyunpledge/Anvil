@@ -122,14 +122,20 @@ svg.brand-mark { width: 100%; height: 100%; display: block; }
 .tb-btn.stop:not(:disabled):hover { filter: brightness(1.07); }
 .tb-btn.stop:disabled { display: none; }
 
-#new-file-dialog {
+#verify-dialog, #new-file-dialog {
   width: min(440px, calc(100% - 32px)); margin: auto; padding: 22px;
   border: 1px solid var(--border2); border-radius: 14px;
   background: var(--panel); color: var(--text);
   box-shadow: var(--shadow);
 }
 #new-file-dialog[open] { animation: pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-#new-file-dialog::backdrop { background: rgba(6, 8, 14, 0.58); backdrop-filter: blur(3px); }
+#verify-dialog { width: min(480px, 90vw); }
+#verify-dialog form, #verify-dialog label { display: grid; gap: 8px; }
+#verify-dialog form { gap: 14px; }
+#verify-dialog textarea { resize: vertical; background: var(--bg0); color: var(--text); border: 1px solid var(--border); padding: 7px; font: 13px var(--mono); }
+#verify-dialog small { color: var(--muted); }
+#verify-dialog footer { display: flex; gap: 8px; justify-content: flex-end; }
+#verify-dialog::backdrop, #new-file-dialog::backdrop { background: rgba(6, 8, 14, 0.58); backdrop-filter: blur(3px); }
 #new-file-form { display: grid; gap: 8px; }
 #new-file-title { display: flex; align-items: center; gap: 9px; font-size: 16px; }
 #new-file-title svg.ic { width: 18px; height: 18px; color: var(--accent); }

@@ -32,8 +32,8 @@ app.whenReady().then(async () => {
       await wc.debugger.sendCommand('Input.dispatchDragEvent',{type,x:520,y:270,data:{items:[],files,dragOperationsMask:1}})
     }
   }
-  function key(keyCode,shift=false) {
-    const modifiers = shift ? ['shift'] : []
+  function key(keyCode,shift=false,ctrl=false) {
+    const modifiers = [...(shift ? ['shift'] : []), ...(ctrl ? ['control'] : [])]
     for (const type of ['keyDown','keyUp']) wc.sendInputEvent({type,keyCode,modifiers})
   }
   const start = () => read(()=>[...document.querySelectorAll('.toolbox-command')]
@@ -49,6 +49,7 @@ app.whenReady().then(async () => {
   try {
     await wait(()=>document.querySelector('.toolbox-command'))
     wc.debugger.attach('1.3')
+    await read(()=>{ window.testRendererErrors=[]; window.addEventListener('unhandledrejection',e=>window.testRendererErrors.push(String(e.reason?.stack||e.reason))) })
     await drop([project])
     await wait(async()=> (await window.ide.recentFolders()).lastFolder?.endsWith('中文 project'))
     await drop([file])
@@ -79,7 +80,6 @@ app.whenReady().then(async () => {
     if (process.env.ANVIL_RGB_SOURCE) {
       const rgb = fs.realpathSync(process.env.ANVIL_RGB_SOURCE)
       const original = fs.readFileSync(rgb)
-      await read(()=>window.ide.onDebugState(view=>{window.testDebugId=view.id}) && true)
       await drop([rgb])
       await wait(async()=> (await window.ide.recentFolders()).lastFile?.endsWith('1.1.cpp'))
       await start()
@@ -104,8 +104,12 @@ app.whenReady().then(async () => {
       assert.deepEqual([vars.r,vars.g,vars.b],['1','2','0'])
       const rgbWatches=await watchValues()
       assert.deepEqual([rgbWatches.r,rgbWatches.g,rgbWatches.b,rgbWatches['r + g + b']],['1','2','0','3'])
-      await read(()=>window.ide.debugBreakpoint(window.testDebugId,45,true))
-      key('F5')
+      await read(()=>[...document.querySelectorAll('.toolbox-command')].find(b=>b.textContent.includes('跳转到行')).click())
+      await wait(()=>document.activeElement?.closest('.quick-input-widget'))
+      await wc.insertText('45')
+      key('Enter')
+      await wait(()=>!document.activeElement?.closest('.quick-input-widget'))
+      key('F10',false,true)
       await wait(()=>document.querySelector('#debug-location').textContent.includes('1.1.cpp:45'))
       key('F10')
       await wait(()=>document.querySelector('#debug-status').dataset.phase==='paused' && !document.querySelector('#debug-location').textContent.includes(':45'))
@@ -117,9 +121,25 @@ app.whenReady().then(async () => {
       const log=await read(()=>document.querySelector('#debug-output').textContent)
       for(const value of ['合法颜色','混合色','亮度L=1.5','亮度等级：暗']) assert.ok(log.includes(value),log)
       assert.equal(await read(()=>document.querySelector('#debug-input').disabled),true)
+      const expected = '请输入RGB数值：1 2 0\n合法颜色\n混合色\n亮度L=1.5\n亮度等级：暗'
+      async function verify(expectedOutput) {
+        await read(()=>[...document.querySelectorAll('.toolbox-command')].find(b=>b.textContent.includes('验证运行')).click())
+        await wait(()=>document.querySelector('#verify-dialog').open)
+        await wc.executeJavaScript('document.querySelector("#verify-input").value="1 2 0";document.querySelector("#verify-expected").value='+JSON.stringify(expectedOutput))
+        await read(()=>document.querySelector('#verify-dialog button[value="run"]').click())
+        await wait(()=>!document.querySelector('#verify-dialog').open && /验证(失败|通过)/.test(document.querySelector('#console-out').textContent))
+        return read(()=>document.querySelector('#console-out').textContent)
+      }
+      assert.match(await verify(expected),/验证通过/)
+      assert.match(await verify(expected.replace('1.5','9.9')),/第 4 行不同/)
+      await read(()=>document.querySelector('#console-out button').click())
+      await wait(()=>document.querySelector('#chat-input').value.includes('第 4 行不同'))
+      assert.match(await read(()=>document.querySelector('#chat-input').value),/1\.1\.cpp/)
+      console.log('PASS RGB run to cursor, verification pass, mismatch at line 4, and AI draft')
       assert.deepEqual(fs.readFileSync(rgb),original)
       console.log('PASS RGB bottom console, line 10 variables and final output:',JSON.stringify(log))
     }
+    assert.deepEqual(await read(()=>window.testRendererErrors),[])
     console.log('PASS native folder/file drop, stepping, continue and stop in packaged app')
     app.exit(0)
   } catch (error) { console.error(error); app.exit(1) }

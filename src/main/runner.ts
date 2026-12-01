@@ -3,8 +3,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { app } from 'electron'
-import type { CompilerInfo, OutChunk, ExitInfo, RunStartResult } from '../shared/types'
+import type { CompilerInfo, OutChunk, ExitInfo, RunStartResult, RunCase } from '../shared/types'
 import { stopProcess } from './process-host'
+import { readFileSmart } from './fs-service'
+import { compareOutput } from './run-verdict'
 import { OutputBuffer } from './output-buffer'
 import { kotlinArgs, languageKind, resolveCompiler, toolEnvironment, shutdownToolchains } from './toolchains'
 export { detectCompilers, compilerFor } from './toolchains'
@@ -22,10 +24,12 @@ export function javaPackage(source: string): string {
 }
 
 export async function startRun(file: string, emit: Emit,
-  onCompilerMissing: (need: CompilerInfo['kind']) => void): Promise<RunStartResult> {
+  onCompilerMissing: (need: CompilerInfo['kind']) => void, sample?: RunCase): Promise<RunStartResult> {
   const sid = nextSid++
   const kind = languageKind(file)
   const failure = (reason: string): RunStartResult => ({ sid, compiler: null, compileNeeded: false, reason })
+  if (sample !== undefined && (!sample || typeof sample.input !== 'string' || typeof sample.expected !== 'string' ||
+      sample.input.length > 65536 || sample.expected.length > 65536)) return failure('用例的输入和预期输出各限 65536 个字符')
   if (!kind) return failure('支持 C / C++ / Python / Java / Kotlin / JavaScript / TypeScript 源文件')
   file = path.resolve(file)
   let compiler: CompilerInfo | null
@@ -42,12 +46,21 @@ export async function startRun(file: string, emit: Emit,
   sessions.set(sid, session)
   const output = new OutputBuffer((stream, text) => emit({ sid, stream, text }))
   let finished = false, buildDir: string | null = null
+  let captured = '', verificationError = '', capturedSize = 0
+  let runtimeTimer: ReturnType<typeof setTimeout> | undefined
   const finish = (code: number | null, signal?: string) => {
     if (finished) return
     finished = true
     output.flush()
     sessions.delete(sid)
-    emit({ sid, code, signal })
+    clearTimeout(runtimeTimer)
+    if (sample) {
+      const reason = verificationError || (session.cancelled ? '已停止验证' : signal === 'TIMEOUT' ? '编译超时' :
+        session.phase !== 'run' ? '程序未启动，请查看构建诊断' : signal ? '程序被终止（' + signal + '）' :
+        code !== 0 ? '程序退出码 ' + code : '')
+      const verdict = reason ? { passed: false, message: reason } : compareOutput(sample.expected, captured)
+      emit({ sid, code, signal, verdict })
+    } else emit({ sid, code, signal })
     if (buildDir) {
       const root = path.resolve(path.dirname(file), '.anvilide')
       const target = path.resolve(buildDir)
@@ -64,16 +77,36 @@ export async function startRun(file: string, emit: Emit,
     session.proc = proc
     const stdout = new StringDecoder('utf8'), stderr = new StringDecoder('utf8')
     let errorTail = ''
-    proc.stdout?.on('data', data => output.write('stdout', stdout.write(data)))
+    const programOut = (stream: 'stdout' | 'stderr', text: string): void => {
+      if (verificationError) return
+      if (sample) {
+        capturedSize += text.length
+        if (capturedSize > 131072) {
+          verificationError = '程序输出超过 131072 个字符，已停止验证'
+          stopProcess(proc)
+          return
+        }
+        if (stream === 'stdout') captured += text
+      }
+      output.write(stream, text)
+    }
+    proc.stdout?.on('data', data => programOut('stdout', stdout.write(data)))
     proc.stderr?.on('data', data => {
       const text = stderr.write(data)
       errorTail = (errorTail + text).slice(-65536)
-      output.write('stderr', text)
+      programOut('stderr', text)
     })
     proc.stdin?.on('error', () => {})
+    if (sample) {
+      proc.stdin?.end(sample.input)
+      runtimeTimer = setTimeout(() => {
+        verificationError = '程序运行超过 15 秒，已停止验证'
+        stopProcess(proc)
+      }, 15000)
+    }
     proc.on('error', error => output.write('stderr', `[启动失败] ${String(error)}\n`))
     proc.on('close', (code, signal) => {
-      output.write('stdout', stdout.end()); output.write('stderr', stderr.end())
+      programOut('stdout', stdout.end()); programOut('stderr', stderr.end())
       output.flush()
       if (code && compiler.kind === 'python') {
         const frames = [...errorTail.matchAll(/File "([^"]+)", line (\d+)/g)]
@@ -166,8 +199,9 @@ export async function startRun(file: string, emit: Emit,
         // 独立的小型启动单元，不改用户源码；使 printf 提示在 scanf 前到达管道。
         const bridge = path.join(buildDir, 'stdio-bridge.c')
         await fs.writeFile(bridge, '#include <stdio.h>\n__attribute__((constructor)) static void anvil_stdio_init(void) { setvbuf(stdout, NULL, _IONBF, 0); setvbuf(stderr, NULL, _IONBF, 0); }\n')
+        const { encoding } = await readFileSmart(file)
         compile(compiler.path, [compiler.kind === 'gcc' ? '-std=c17' : '-std=c++17', '-g', '-Wall', '-Wextra',
-          '-fdiagnostics-color=never', '-finput-charset=UTF-8', '-fexec-charset=UTF-8', file, bridge, '-o', exe], () => run(exe, []))
+          '-fdiagnostics-color=never', '-finput-charset=' + (encoding === 'gbk' ? 'GBK' : 'UTF-8'), '-fexec-charset=UTF-8', file, bridge, '-o', exe], () => run(exe, []))
       }
     } catch (error) { output.write('stderr', `[运行准备失败] ${String(error)}\n`); finish(-1) }
   }

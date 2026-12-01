@@ -132,6 +132,7 @@ export function initWorkbench(ctx: {
     ]],
     ['运行', () => [
       { label: '运行当前文件', icon: 'play', shortcut: 'F5 / Ctrl+F5', enabled: () => !($('btn-run') as HTMLButtonElement).disabled, run: () => $('btn-run').click() },
+      { label: '验证运行…', icon: 'play', enabled: () => !!activeTab() && !($('btn-run') as HTMLButtonElement).disabled, run: () => bus.emit('run:verify') },
       { label: '停止运行', icon: 'stop', enabled: () => !($('btn-stop') as HTMLButtonElement).disabled, run: () => $('btn-stop').click() },
       '-',
       { label: '调试当前 C/C++ 文件', icon: 'bug', enabled: ctx.debug.available, run: ctx.debug.open },

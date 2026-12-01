@@ -9,6 +9,7 @@ import type {
   OutChunk,
   ReadResult,
   RunStartResult,
+  RunCase,
   WorkspaceFile,
   WorkspaceMatch,
   WorkspaceResults
@@ -50,12 +51,12 @@ const api = {
   deleteEntry: (p: string): Promise<boolean> => ipcRenderer.invoke('fs:delete', p),
 
   detectCompilers: (): Promise<CompilerInfo[]> => ipcRenderer.invoke('run:detect'),
-  startRun: (file: string): Promise<RunStartResult> => ipcRenderer.invoke('run:start', file),
+  startRun: (file: string, sample?: RunCase): Promise<RunStartResult> => ipcRenderer.invoke('run:start', file, sample),
   sendInput: (sid: number, line: string): Promise<boolean> => ipcRenderer.invoke('run:input', sid, line),
   killRun: (sid: number): Promise<boolean> => ipcRenderer.invoke('run:kill', sid),
 
   debugStart: (file: string, lines: number[]): Promise<number> => ipcRenderer.invoke('debug:start', file, lines),
-  debugAction: (id: number, action: DebugAction): Promise<void> => ipcRenderer.invoke('debug:action', id, action),
+  debugAction: (id: number, action: DebugAction, line?: number): Promise<void> => ipcRenderer.invoke('debug:action', id, action, line),
   debugBreakpoint: (id: number, line: number, enabled: boolean): Promise<void> =>
     ipcRenderer.invoke('debug:breakpoint', id, line, enabled),
   debugStop: (id: number): Promise<void> => ipcRenderer.invoke('debug:stop', id),

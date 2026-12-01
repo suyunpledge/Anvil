@@ -191,6 +191,7 @@
           <button class="tb-btn" type="button" data-debug-action="next" disabled><i data-ic="stepOver"></i><span>单步越过</span></button>
           <button class="tb-btn" type="button" data-debug-action="stepIn" disabled><i data-ic="stepInto"></i><span>单步进入</span></button>
           <button class="tb-btn" type="button" data-debug-action="stepOut" disabled><i data-ic="stepOut"></i><span>单步跳出</span></button>
+          <button class="tb-btn" type="button" data-debug-action="toCursor" disabled><i data-ic="play"></i><span>运行到光标</span></button>
           <button id="debug-stop" class="tb-btn stop" type="button" disabled><i data-ic="stop"></i><span>结束调试</span></button>
         </div>
         <section class="debug-variables" aria-labelledby="watch-heading">
@@ -273,6 +274,15 @@
       <span id="st-lang" hidden></span>
     </footer>
   </div>
+  <dialog id="verify-dialog" aria-labelledby="verify-title">
+    <form method="dialog">
+      <h3 id="verify-title">验证运行</h3>
+      <label>标准输入<textarea id="verify-input" rows="3" maxlength="65536" spellcheck="false"></textarea></label>
+      <label>预期标准输出<textarea id="verify-expected" rows="5" maxlength="65536" spellcheck="false"></textarea></label>
+      <small>逐行比较，保留空格。程序运行上限为 15 秒。</small>
+      <footer><button class="mini-btn" value="cancel" type="button" id="verify-cancel">取消</button><button class="mini-btn" value="run">验证运行</button></footer>
+    </form>
+  </dialog>
   <dialog id="quick-dialog" aria-labelledby="quick-title">
     <form id="quick-form">
       <h2 id="quick-title"></h2>

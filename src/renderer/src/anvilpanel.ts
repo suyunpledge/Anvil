@@ -1,4 +1,4 @@
-import { $, el, state, bus } from './core'
+import { $, el, state, bus, showFeedback } from './core'
 import { openFolder } from './explorer'
 import { activeTab, openEditorFiles, updateFromChat } from './editor'
 import { icon, fileBadge } from './icons'
@@ -402,6 +402,14 @@ export function initAnvilPanel(): void {
       else showPane(tab.dataset.pane ?? 'files')
     }
   }
+  bus.on('ai:diagnose', (report) => {
+    if (typeof report !== 'string') return
+    if (mode.value === 'work' || mode.disabled) { showFeedback('请先切换到空闲的代码助手，再导入报告'); return }
+    if (input.value.length + report.length + 2 > input.maxLength) { showFeedback('请先缩短聊天草稿，再导入报告'); return }
+    openMode('code')
+    input.value = [input.value, report].filter(Boolean).join('\n\n')
+    autoGrow()
+  })
   bus.on('ai:open', (m) => openMode(m === 'work' ? 'work' : 'code'))
   document.getElementById('btn-work')?.addEventListener('click', () => openMode('work'))
   document.getElementById('w-work')?.addEventListener('click', () => openMode('work'))

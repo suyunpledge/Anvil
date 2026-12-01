@@ -38,7 +38,9 @@ export interface CompilerInfo {
 }
 
 export type OutChunk = { sid: number; stream: 'stdout' | 'stderr'; text: string }
-export type ExitInfo = { sid: number; code: number | null; signal?: string }
+export interface RunCase { input: string; expected: string }
+export interface RunVerdict { passed: boolean; message: string }
+export type ExitInfo = { sid: number; code: number | null; signal?: string; verdict?: RunVerdict }
 
 export interface AnvilStatus {
   running: boolean
@@ -63,7 +65,7 @@ export interface RunStartResult {
   reason?: string
 }
 
-export type DebugAction = 'continue' | 'next' | 'stepIn' | 'stepOut'
+export type DebugAction = 'continue' | 'next' | 'stepIn' | 'stepOut' | 'toCursor'
 export type DebugPhase = 'building' | 'running' | 'paused' | 'stopping' | 'ended' | 'error'
 
 export interface DebugWatch {

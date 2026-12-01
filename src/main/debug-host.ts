@@ -32,7 +32,8 @@ const actions: Record<DebugAction, string> = {
   continue: '-exec-continue',
   next: '-exec-next',
   stepIn: '-exec-step',
-  stepOut: '-exec-finish'
+  stepOut: '-exec-finish',
+  toCursor: '-exec-until'
 }
 
 function update(session: Session, change: Partial<DebugSnapshot>): void {
@@ -259,13 +260,18 @@ export async function changeWatch(id: number, action: 'add' | 'remove', raw: str
   return watches
 }
 
-export async function act(id: number, action: DebugAction): Promise<void> {
+export async function act(id: number, action: DebugAction, line?: number): Promise<void> {
   if (!Object.hasOwn(actions, action)) throw new Error('未知的调试操作')
   const { session, gdb } = requirePaused(id)
+  let command = actions[action]
+  if (action === 'toCursor') {
+    if (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1) throw new Error('请选择有效的源代码行')
+    command += ' ' + JSON.stringify(session.view.file.split(path.sep).join('/') + ':' + line)
+  }
   const previous = session.view
   update(session, { phase: 'running', message: runningMessage, variables: [], location: undefined, details: undefined })
   try {
-    await gdb.command(actions[action])
+    await gdb.command(command)
   } catch (error) {
     if (!session.result && session.view.phase === 'running') update(session, previous)
     throw error

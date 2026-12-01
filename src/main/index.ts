@@ -7,7 +7,7 @@ import * as debug from './debug-host'
 import { registerChat } from './chat-host'
 import * as term from './term-host'
 import { loadSettings, rememberFolder, rememberFile } from './settings'
-import type { OutChunk, ExitInfo } from '../shared/types'
+import type { OutChunk, ExitInfo, RunCase } from '../shared/types'
 
 let win: BrowserWindow | null = null
 let cancelChat: (() => void) | undefined
@@ -211,10 +211,10 @@ function registerIpc(): void {
 
   // —— 运行 ——
   ipcMain.handle('run:detect', () => runner.detectCompilers(true))
-  ipcMain.handle('run:start', async (_e, file: string) => {
+  ipcMain.handle('run:start', async (_e, file: string, sample?: RunCase) => {
     return runner.startRun(file, emit, (need) => {
       win?.webContents.send('run:no-compiler', { need })
-    })
+    }, sample)
   })
   ipcMain.handle('run:input', (_e, sid: number, line: string) => runner.sendInput(sid, line))
   ipcMain.handle('run:kill', (_e, sid: number) => runner.killRun(sid))
@@ -226,7 +226,7 @@ function registerIpc(): void {
   }))
   ipcMain.handle('debug:input', (_event, id: number, line: string) => debug.input(id, line))
   ipcMain.handle('debug:watch', (_event, id: number, action: 'add' | 'remove', expression: string) => debug.changeWatch(id, action, expression))
-  ipcMain.handle('debug:action', (_event, id: number, action: Parameters<typeof debug.act>[1]) => debug.act(id, action))
+  ipcMain.handle('debug:action', (_event, id: number, action: Parameters<typeof debug.act>[1], line?: number) => debug.act(id, action, line))
   ipcMain.handle('debug:breakpoint', (_event, id: number, line: number, enabled: boolean) => debug.setBreakpoint(id, line, enabled))
   ipcMain.handle('debug:stop', (_event, id: number) => debug.stop(id))
 

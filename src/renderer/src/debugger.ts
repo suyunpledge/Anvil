@@ -19,7 +19,7 @@ export function initDebugger(): {
   const stop = $('debug-stop') as HTMLButtonElement
   const controls = Array.from(pane.querySelectorAll<HTMLButtonElement>('[data-debug-action]'))
   const shortcuts = new Map<string, HTMLButtonElement>()
-  const actionKeys: Record<DebugAction, string> = { continue: 'F5', next: 'F10', stepIn: 'F11', stepOut: 'Shift+F11' }
+  const actionKeys: Record<DebugAction, string> = { continue: 'F5', next: 'F10', stepIn: 'F11', stepOut: 'Shift+F11', toCursor: 'Ctrl+F10' }
   for (const button of [...controls, stop]) {
     const key = button === stop ? 'Shift+F5' : actionKeys[button.dataset.debugAction as DebugAction]
     shortcuts.set(key, button)
@@ -123,6 +123,8 @@ export function initDebugger(): {
       })
     }
     const locked = isLive(current) && fileKey(current.file) === fileKey(file)
+    const cursorButton = shortcuts.get('Ctrl+F10')!
+    cursorButton.disabled = !locked || current?.phase !== 'paused' || pending
     editor.updateOptions({ glyphMargin: isSource(file), readOnly: locked })
     const location = current?.location
     if (location && fileKey(location.file) === fileKey(file)) {
@@ -224,7 +226,7 @@ export function initDebugger(): {
     }
   })
   window.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || isChordKey(event) || event.isComposing || event.ctrlKey || event.metaKey ||
+    if (event.defaultPrevented || isChordKey(event) || event.isComposing || (event.ctrlKey && event.key !== 'F10') || event.metaKey ||
       event.altKey || document.querySelector('dialog[open]')) return
     if (event.key === 'F9' && !event.shiftKey && canMark()) {
       event.preventDefault()
@@ -232,7 +234,7 @@ export function initDebugger(): {
       return
     }
     if (!isLive(current)) return
-    const button = shortcuts.get((event.shiftKey ? 'Shift+' : '') + event.key)
+    const button = shortcuts.get((event.ctrlKey ? 'Ctrl+' : '') + (event.shiftKey ? 'Shift+' : '') + event.key)
     if (!button) return
     event.preventDefault()
     event.stopPropagation()
@@ -260,7 +262,7 @@ export function initDebugger(): {
       if (current?.phase !== 'paused' || pending) return
       pending = true
       render()
-      void window.ide.debugAction(current.id, button.dataset.debugAction as DebugAction).catch(note).finally(() => {
+      void window.ide.debugAction(current.id, button.dataset.debugAction as DebugAction, editor.getPosition()?.lineNumber).catch(note).finally(() => {
         pending = false
         render()
       })
