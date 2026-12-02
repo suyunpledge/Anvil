@@ -51,7 +51,10 @@ def settings() -> dict:
     dimension = cfg["models"]["embedding_dim"]
     if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension <= 0:
         raise ValueError("models.embedding_dim 必须为正整数")
-    cfg["models"]["ollama"] = os.environ.get("LOCAL_LLM_OLLAMA", cfg["models"]["ollama"])
+    endpoint = cfg["models"]["ollama"]
+    if endpoint.rstrip("/") == "http://127.0.0.1:11434" and os.environ.get("ANVIL_IDE_OLLAMA_PORT") == "12434":
+        endpoint = "http://127.0.0.1:12434"
+    cfg["models"]["ollama"] = os.environ.get("LOCAL_LLM_OLLAMA", endpoint)
     return cfg
 
 

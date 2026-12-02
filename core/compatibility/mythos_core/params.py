@@ -133,6 +133,11 @@ def normalize_args(raw_args: Any, tool_schema: Dict[str, Any]) -> Dict[str, Any]
         raise SchemaViolation("arguments 不是对象：%s" % type(raw_args).__name__)
 
     fn = (tool_schema or {}).get("function") or {}
+    if fn.get("name") == "apply_patch":
+        # These strings are source bytes expressed as text. Coercing null to "" would request a deletion.
+        for key in ("old_string", "new_string", "new_code"):
+            if key in raw_args and not isinstance(raw_args[key], str):
+                raise SchemaViolation("%s 必须显式传入文本；删除请传空字符串" % key)
     params = fn.get("parameters") or {}
     props = params.get("properties") or {}
     required = params.get("required") or []

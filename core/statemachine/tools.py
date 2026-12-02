@@ -412,12 +412,14 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
     body = src_lines[:-1] if trailing_nl else src_lines
 
     if old_string:
+        if not isinstance(old_string, str) or not isinstance(new_string, str):
+            raise PatchError("文本替换需要字符串 old_string 和 new_string；删除片段时请显式传入空字符串")
         cnt = before.count(old_string)
         if cnt == 0:
             raise PatchError("old_string 在 %s 中找不到（必须与原文逐字一致，含缩进与空行）" % path)
         if cnt > 1:
             raise PatchError("old_string 在 %s 中匹配 %d 处，请给出更长的上下文使其唯一" % (path, cnt))
-        after = before.replace(old_string, new_string if new_string is not None else "", 1)
+        after = before.replace(old_string, new_string, 1)
         mode = "replace_text"
     elif start_line and end_line and new_code is not None:
         s, e = int(start_line), int(end_line)

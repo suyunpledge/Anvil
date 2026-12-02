@@ -50,6 +50,8 @@ def build_adapter(kind: str = "mythos", model: str = None, profile_path: str = N
         raise ValueError("未知适配层/画像 %r；可用：%s"
                          % (kind, ", ".join(sorted(set(ADAPTERS) | set(ALL_PROFILES)))))
     spec = get_profile(kind)
+    if kind == "mythos" and model == get_profile("mythos-latest").model:
+        spec = get_profile("mythos-latest")
     if profile_path:
         kw["profile_path"] = profile_path
     return MA.MythosAdapter(model=model or spec.model, spec=spec, **kw)

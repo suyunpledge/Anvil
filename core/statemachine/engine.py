@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -135,7 +136,6 @@ class WorkOrderStateMachine:
     ) -> None:
         self.ad = adapter
         self.wo = wo
-        import re
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", wo.wo_id):
             raise ValueError("非法工单标识")
         self.staging_root = staging_root or os.path.join(_PROJECT, ".sm-work")
@@ -642,6 +642,7 @@ class WorkOrderStateMachine:
             pass
         messages = [{"role": "system", "content": self._sys_edit(self.wo.target, repair)},
                     {"role": "user", "content": self._user_edit(ctx, recon, feedback)}]
+        tool_reminder_sent = False
         max_turns = self._node_turn_budget("edit", MAX_EDIT_TURNS)
         for turn in range(1, max_turns + 1):
             r = self.ad.fill_slot(node="edit", messages=messages, registry=REGISTRY,
@@ -703,6 +704,23 @@ class WorkOrderStateMachine:
             if r.kind == "no_call":
                 text = (r.content or "").strip()
                 if text:
+                    # Recover a request for the already supplied source once, within this node's budget.
+                    source_request = re.fullmatch(
+                        r"(?:请|麻烦|能否|可以)?(?:先)?(?:把|将)?(?:目标|当前|这个|该)?(?:文件的?)?"
+                        r"(?:(?:源?代码|内容)(?:贴过来|贴出来|发过来|发给我)|(?:贴出|粘贴|提供)(?:源?代码|内容))"
+                        r"(?:吗)?[。？！?!\s]*|(?:please\s+)?(?:paste|provide)\s+(?:the\s+)?"
+                        r"(?:(?:current|target)\s+)?(?:source(?:\s+code)?|code|file contents)[.!?\s]*", text, re.I)
+                    printed_call = re.match(r"(?:\(\s*apply_patch\s*,|apply_patch\s*\(|<tool_call>)", text, re.I)
+                    if (source_request or printed_call) and not tool_reminder_sent and turn < max_turns and "target_source" in recon:
+                        tool_reminder_sent = True
+                        messages.append({"role": "assistant", "content": text})
+                        messages.append({"role": "user", "content":
+                                         "授权目标是 %s，源码已在上文。通过工具通道实际调用 apply_patch；"
+                                         "old_string 逐字复制目标函数签名及需改动的行，new_string 给出对应新片段。"
+                                         "不要用正文模拟调用。需要其他行时调用 read_file。" % self.wo.target})
+                        continue
+                    if printed_call:
+                        raise Terminal(STATUS_ESCALATED, "模型只打印了工具调用，未提交有效补丁")
                     raise Terminal(STATUS_NEEDS_INPUT,
                                    "改节点没有产出补丁，而是给出了文本（需要人补充信息）",
                                    questions=[text])

@@ -45,6 +45,21 @@ class AdaptationTests(unittest.TestCase):
                              transport=FakeTransport(replies),
                              profile_path=str(self.root / "profile.json"))
 
+    def test_mythos_tag_selects_its_own_edit_policy(self):
+        latest = build_adapter(RunnerOpts(adapter="mythos", model="fableforge-ai/mythos-v2-8b:latest"))
+        quantized = build_adapter(RunnerOpts(adapter="mythos", model="fableforge-ai/mythos-v2-8b:q4_k_m"))
+        self.assertFalse(latest.spec.think_for("edit"))
+        self.assertTrue(latest.spec.text_patch_only)
+        self.assertTrue(quantized.spec.think_for("edit"))
+
+    def test_desktop_model_port_preserves_explicit_endpoint(self):
+        with patch.dict(os.environ, {"ANVIL_IDE_OLLAMA_PORT": "12434"}):
+            os.environ.pop("LOCAL_LLM_OLLAMA", None)
+            self.assertEqual(settings()["models"]["ollama"], "http://127.0.0.1:12434")
+            settings.cache_clear()
+            os.environ["LOCAL_LLM_OLLAMA"] = "http://localhost:12345"
+            self.assertEqual(settings()["models"]["ollama"], "http://localhost:12345")
+
     def test_default_agrees_across_http_runner_and_presets(self):
         presets = list_presets()
         self.assertEqual(default_adapter(), "qwen-coder")

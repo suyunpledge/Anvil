@@ -146,8 +146,16 @@ ANVIL_QWEN_CODER = replace(
               "实际工单带侦察结论时曾复述源码；补充单一调用约束后同输入产出合法补丁"),
 )
 
-ALL_PROFILES: Dict[str, ModelProfile] = {p.key: p for p in (MYTHOS, QWEN_CODER, ANVIL_QWEN_CODER)}
-PROFILE_BY_MODEL: Dict[str, str] = {p.model: p.key for p in (MYTHOS, QWEN_CODER, ANVIL_QWEN_CODER)}
+MYTHOS_LATEST = replace(
+    MYTHOS, key="mythos-latest", label="Mythos V2-8B (latest)", model="fableforge-ai/mythos-v2-8b:latest",
+    think_policy={**MYTHOS.think_policy, "edit": False}, text_patch_only=True,
+    edit_prompt_hint="通过工具通道发送 apply_patch。old_string 要含目标函数签名和要改的行，new_string 保留签名与缩进。",
+    notes="首轮使用文本锚点；修复轮保留思考。",
+    evidence=("本机同返回值函数工单曾打印伪工具调用；见 scripts/bench_agent_edit.py",),
+)
+
+ALL_PROFILES: Dict[str, ModelProfile] = {p.key: p for p in (MYTHOS, MYTHOS_LATEST, QWEN_CODER, ANVIL_QWEN_CODER)}
+PROFILE_BY_MODEL: Dict[str, str] = {p.model: p.key for p in ALL_PROFILES.values()}
 
 
 # ============================================================

@@ -208,6 +208,27 @@ class TrustBoundaryTest(_Base):
         self.assertIn("NotImplementedError", self.read())
         self.assertTrue(wo.questions)
 
+    def test_edit_recovers_when_model_requests_current_source(self) -> None:
+        sm, wo, ad = self.make_sm([nc("ok"), nc("请先把目标文件的代码贴过来。"),
+                                   tc(patch(OLD_AVG, NEW_AVG_GOOD))])
+        self.assertEqual(sm.run().status, STATUS_DONE)
+        self.assertEqual(len(ad.calls_for("edit")), 2)
+        self.assertEqual(len(wo.gate_results), 3)
+
+    def test_printed_tool_call_is_retried_but_never_executed(self) -> None:
+        printed = "(apply_patch, path=calc.py, start_line=1, end_line=3, new_code='broken')"
+        sm, wo, ad = self.make_sm([nc("ok"), nc(printed), tc(patch(OLD_AVG, NEW_AVG_GOOD))])
+        self.assertEqual(sm.run().status, STATUS_DONE)
+        self.assertEqual(len(ad.calls_for("edit")), 2)
+        self.assertNotIn("broken", self.read())
+
+    def test_repeated_source_request_stops_and_real_question_is_preserved(self) -> None:
+        for question, repeats in [("请贴出代码。", 2), ("请问空列表应该返回什么？", 1)]:
+            sm, wo, ad = self.make_sm([nc("ok")] + [nc(question)] * repeats)
+            self.assertEqual(sm.run().status, STATUS_NEEDS_INPUT)
+            self.assertEqual(len(ad.calls_for("edit")), repeats)
+            self.assertIn("NotImplementedError", self.read())
+
     def test_no_call_in_recon_is_legal(self) -> None:
         """R10：空调用是合法结果，不是失败。"""
         sm, wo, ad = self.make_sm([nc("信息已足够。"), tc(patch(OLD_AVG, NEW_AVG_GOOD))])
@@ -341,6 +362,23 @@ class ToolAndGateTest(_Base):
         self.assertIsNotNone(ctx.resolve("calc.py"))
         with self.assertRaises(ToolError):
             ctx.resolve("../work-other/x.py")
+
+    def test_patch_null_does_not_become_a_deletion_in_the_edit_node(self) -> None:
+        sm, wo, ad = self.make_sm([nc("ok"), tc(patch(OLD_AVG, None)),
+                                   tc(patch(OLD_AVG, NEW_AVG_GOOD))])
+        self.assertEqual(sm.run().status, STATUS_DONE)
+        self.assertEqual(len(ad.calls_for("edit")), 2)
+        self.assertEqual(wo.round_no, 0)
+
+    def test_incomplete_replacement_preserves_source(self) -> None:
+        ctx = self.ctx()
+        before = self.read()
+        for value in ({}, {"new_string": None}, {"new_string": 7}):
+            with self.assertRaises(ToolError):
+                execute(ctx, "apply_patch", {"path": "calc.py", "old_string": OLD_AVG, **value})
+            self.assertEqual(self.read(), before)
+        execute(ctx, "apply_patch", {"path": "calc.py", "old_string": OLD_AVG, "new_string": ""})
+        self.assertEqual(self.read(), before.replace(OLD_AVG, ""))
 
     def test_apply_patch_forms_and_errors(self) -> None:
         ctx = self.ctx()
