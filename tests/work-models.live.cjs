@@ -9,6 +9,7 @@ const { planWork } = require('../src/main/work-planner.ts')
 
 const files = ['cover.JPG', 'scan.png', '账单.pdf', '会议.txt', 'main.ts']
 const cases = [
+  ['illustrations','只把能直接用作文章配图的素材放入「插图候选」，其余文件保持原位。', ['插图候选/cover.JPG','插图候选/scan.png']],
   ['list', '只列出当前目录的文件，不要移动。', []],
   ['types', '把这里的所有文件按用途分类整理，图片、文档、代码各进对应目录。', ['图片/cover.JPG','图片/scan.png','文档/账单.pdf','文档/会议.txt','代码/main.ts']],
   ['subset', '只把两张图片放入「待审核」，其余文件保持原位。', ['待审核/cover.JPG','待审核/scan.png']],
@@ -17,6 +18,10 @@ const cases = [
 ]
 const nested = ['采购/春季/合同.pdf','采购/秋季/报价.PDF','财务/合同.pdf','资料/合同.txt','资料/封面.png','已归档/保留.txt','历史/合同.pdf.bak']
 const recursiveCases = [
+  { name:'archive-verb', request:'麻烦把采购目录下所有 PDF 归入「审阅/来件」。', from:nested.slice(0,2), folder:'审阅/来件' },
+  { name:'move-colloquial', request:'请把财务/合同.pdf 挪到「年末/备查」。', from:[nested[2]], folder:'年末/备查' },
+  { name:'advice', request:'怎样把采购目录的 PDF 移入「资料」？先讲讲步骤，暂时别动。', advice:true },
+  { name:'lookup-colloquial', request:'帮我找一下采购目录下面有哪些 PDF 文件。', found:nested.slice(0,2) },
   { name:'find-duplicates', request:'查找所有子目录中名为合同.pdf的文件，列出相对路径。', found:[nested[0],nested[2]] },
   { name:'find-within', request:'只列出采购目录及其子目录中的 PDF 文件。', found:nested.slice(0,2) },
   { name:'no-match', request:'查找所有子目录中扩展名为 woff 的文件。', found:[] },
@@ -48,7 +53,12 @@ async function recursiveCase(host,storage,root,model,c) {
   const before = await snapshotTree(root)
   const inv = await host.inventory(root)
   const {answer,moves} = await planWork(model,c.request,inv,AbortSignal.timeout(150000))
-  if ('found' in c) {
+  if (c.advice) {
+    assert.equal(moves.length,0)
+    assert.match(answer,/预览/)
+    assert.match(answer,/确认/)
+    assert.doesNotMatch(answer,/\b(?:show|move)\s*\(/i)
+  } else if ('found' in c) {
     assert.equal(moves.length,0)
     assert.deepEqual(answer.split('\n').slice(1).sort(),[...c.found].sort(),answer)
     if (!c.found.length) assert.match(answer,/0 个文件/)
@@ -105,6 +115,7 @@ async function recursiveCase(host,storage,root,model,c) {
     await new WorkFiles(storage).undo(root)
   }
   assert.deepEqual(await snapshotTree(root),before)
+  if (c.advice) return answer
 }
 async function main() {
   const tags = process.argv.slice(2)
@@ -143,8 +154,8 @@ async function main() {
       const start=Date.now()
       formats.length=0
       try {
-        await recursiveCase(host,path.join(area,'history'),c.policy ? conflict : c.large ? large : tree,model,c)
-        console.log(JSON.stringify({model,name:c.name,pass:true,formats,seconds:(Date.now()-start)/1000}))
+        const answer=await recursiveCase(host,path.join(area,'history'),c.policy ? conflict : c.large ? large : tree,model,c)
+        console.log(JSON.stringify({model,name:c.name,pass:true,formats,answer,seconds:(Date.now()-start)/1000}))
       } catch(e) {process.exitCode=1;console.log(JSON.stringify({model,name:c.name,pass:false,formats,error:e.message,seconds:(Date.now()-start)/1000}))}
     }
     for (const model of tags) for (const [name, request, expected] of cases.filter(([name])=>!selected || selected.includes(name))) {
@@ -153,6 +164,7 @@ async function main() {
       try {
         const inventory = await host.inventory(root)
         const {moves, answer} = await planWork(model,request,inventory,AbortSignal.timeout(150000))
+        if (expected.length && !moves.length) assert.fail(answer)
         const actual = moves.map(m=>m.folder+'/'+m.file.name).sort()
         assert.deepEqual(actual,[...expected].sort())
         if (name === 'list') for (const f of files) assert.ok(answer.includes(f),answer)

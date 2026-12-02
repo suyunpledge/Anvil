@@ -47,6 +47,9 @@ async function catalog() {
   return { names, url: 'http://127.0.0.1:' + selected + '/api/chat' }
 }
 export async function models(): Promise<string[]> { return (await catalog()).names }
+export async function localModelPort(): Promise<string> {
+  return new URL((await catalog()).url).port
+}
 export async function modelEndpoint(model: string): Promise<string> {
   const { names, url } = await catalog()
   if (!names.includes(model)) throw new Error('请选择已安装的本地模型')
@@ -290,6 +293,10 @@ export async function generate(model: string, prompt: string, file: string, befo
       } else if (cmd.action !== 'reply') throw new Error('未知工具')
       if (cmd.action === 'reply' && /^(?:已(?:获取|读取|查看|加载)[^。！!\n]{0,120}[。！!]\s*)?(?:正在|马上|即将)(?:回答|分析|检查|处理)(?:这个|你的|您的|上述)?(?:问题|请求|代码)?[。.…!！\s]*$/.test(cmd.message)) {
         throw new Error('此回复只有进度。现在请给出具体答案或所缺信息。用户的问题：' + prompt)
+      }
+      if (file && cmd.action === 'reply' && /^(?:好的[，,。]\s*)?(?:我(?:已经|已)|已经|已)(?:(?:经)?(?:成功)?(?:完成(?:了)?(?:修改|替换|编辑)|修改了|修复了|更新了|写入了)|(?:把|将)[^。\n]{1,80}(?:改成|改为|替换为))|^I(?:'ve| have) (?:updated|modified|edited|fixed) (?:the|your) (?:file|code)\b/i.test(cmd.message.trim())) {
+        if (readOnly) throw new Error('本轮只读。请依据文件当前内容回答。')
+        throw new Error('本轮尚无修改提议。需要编辑时请调用 replace，用户确认后才能写入。')
       }
       if (!draft && !(typeof cmd.message === 'string' && cmd.message.trim())) throw new Error('请给出有实际内容的回复')
       const answer = typeof cmd.message === 'string' && cmd.message.trim() ? cmd.message.slice(0, 8000) : '已生成修改提议，请核对预览。'

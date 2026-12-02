@@ -7,6 +7,7 @@ import { loadSettings } from './settings'
 import { BackendClient, type BackendLocation } from './anvil-client'
 import { WorkOrderSubscription } from './anvil-events'
 import { stopProcess } from './process-host'
+import { localModelPort } from './local-chat'
 
 type Win = import('electron').BrowserWindow | null
 type StartResult = { ok: boolean; error?: string }
@@ -25,7 +26,8 @@ export class AnvilHost {
   private watches = new Map<string, WorkOrderSubscription>()
 
   constructor(private settings: () => BackendLocation = loadSettings,
-    private spawnBackend: typeof spawn = spawn, private startupMs = 90000) {
+    private spawnBackend: typeof spawn = spawn, private startupMs = 90000,
+    private resolveModelPort: () => Promise<string> = localModelPort) {
     this.client = new BackendClient(settings)
   }
 
@@ -58,10 +60,12 @@ export class AnvilHost {
       await fs.access(path.join(settings.anvilRepo, 'anvil.py'))
       const python = path.join(settings.anvilRepo, '.venv', 'Scripts', 'python.exe')
       await fs.access(python)
+      const modelPort = process.env.LOCAL_LLM_OLLAMA ? '' : await this.resolveModelPort().catch(() => '')
+      const modelEnv = modelPort === '12434' ? { ANVIL_IDE_OLLAMA_PORT: modelPort } : {}
       if (this.stop.signal.aborted) return { ok: false, error: '宿主已关闭' }
       proc = this.spawnBackend(python, ['anvil.py', '--port', String(settings.anvilPort)], {
         cwd: settings.anvilRepo, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }
+        env: { ...process.env, ...modelEnv, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }
       })
       this.child = proc
       proc.stdout?.resume()

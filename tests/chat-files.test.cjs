@@ -102,5 +102,10 @@ test('local model repairs invalid tool requests before producing a reviewable ch
   const scoped=await generate('test-coder','将 west 的 id 改为 3','a.ts',scopes,[],new AbortController().signal)
   assert.match(inputs.at(-1),/不同声明/)
   assert.equal(scoped.draft.after,scopes.replace('west = {\r\n  id: 1','west = {\r\n  id: 3'))
+  replies.push({action:'reply',message:'我已经把 n 改成 8。'},
+    {action:'replace',old:'n = 1',replacement:'n = 8'})
+  const repaired=await ask('请把 n 改为 8','sample.py')
+  assert.match(inputs.at(-1),/尚无修改提议/)
+  assert.equal(repaired.draft.after,before.replace('n = 1','n = 8'))
   assert.equal(replies.length, 0)
 })

@@ -109,7 +109,7 @@ export function initAnvilPanel(): void {
     viewOnly.disabled = busy || Boolean(patch)
     select.disabled = busy
     for (const id of ['chat-refresh','chat-apply','chat-discard']) button(id).disabled = busy
-    button('chat-send').disabled = busy || !select.value || Boolean(patch)
+    button('chat-send').disabled = busy || (!work && !select.value) || Boolean(patch)
     button('chat-undo').disabled = busy || !undo || Boolean(patch)
     button('chat-cancel').hidden = !generating
     button('chat-send').hidden = generating
@@ -293,7 +293,7 @@ export function initAnvilPanel(): void {
     const prompt = input.value.trim()
     if (!prompt || button('chat-send').disabled) return
     generating = true
-    void run('本地模型处理中…', async () => {
+    void run(work ? '正在处理整理请求…' : '本地模型处理中…', async () => {
       if (work) {
         if (!file && !await chooseFile()) return
         say('你', prompt)

@@ -90,7 +90,10 @@ test('concurrent starts launch once and pass the configured port', async t => {
   await fs.writeFile(path.join(f.repo, '.venv/Scripts/python.exe'), '')
   await fs.writeFile(path.join(f.repo, 'anvil.py'), '')
   const child = fakeProcess()
-  const host = new AnvilHost(f.location, (_exe, argv) => { spawns++; args = argv; running = true; return child }, 1000)
+  const host = new AnvilHost(f.location, (_exe, argv, options) => {
+    assert.equal(options.env.ANVIL_IDE_OLLAMA_PORT, '12434')
+    spawns++; args = argv; running = true; return child
+  }, 1000, async () => '12434')
   t.after(() => host.shutdown())
   const results = await Promise.all(Array.from({ length: 12 }, () => host.startBackend()))
   assert.ok(results.every(result => result.ok))
@@ -133,7 +136,7 @@ test('missing environment and early process failure resolve instead of hanging',
     const child = fakeProcess()
     process.nextTick(() => child.emit('error', new Error('spawn failed')))
     return child
-  }, 1000)
+  }, 1000, async () => { throw Error('offline') })
   t.after(() => host.shutdown())
   const result = await host.startBackend()
   assert.equal(result.ok, false)

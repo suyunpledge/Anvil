@@ -1,0 +1,112 @@
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "archive-verb", "pass": false, "formats": ["native"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '采购/春季/合同.pdf',\n-     '审阅/来件/合同.pdf'\n-   ],\n-   [\n-     '采购/秋季/报价.PDF',\n-     '审阅/来件/报价.PDF'\n-   ]\n- ]\n", "seconds": 7.496}
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "move-colloquial", "pass": false, "formats": ["native"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '财务/合同.pdf',\n-     '年末/备查/合同.pdf'\n-   ]\n- ]\n", "seconds": 0.917}
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "lookup-colloquial", "pass": true, "formats": ["native"], "seconds": 1.033}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "archive-verb", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '采购/春季/合同.pdf',\n-     '审阅/来件/合同.pdf'\n-   ],\n-   [\n-     '采购/秋季/报价.PDF',\n-     '审阅/来件/报价.PDF'\n-   ]\n- ]\n", "seconds": 14.022}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "move-colloquial", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '财务/合同.pdf',\n-     '年末/备查/合同.pdf'\n-   ]\n- ]\n", "seconds": 1.989}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "lookup-colloquial", "pass": false, "formats": ["json"], "error": "共找到 1 个文件：\n采购/春季/合同.pdf\n+ actual - expected\n\n  [\n    '采购/春季/合同.pdf',\n-   '采购/秋季/报价.PDF'\n  ]\n", "seconds": 2.69}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "archive-verb", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '采购/春季/合同.pdf',\n-     '审阅/来件/合同.pdf'\n-   ],\n-   [\n-     '采购/秋季/报价.PDF',\n-     '审阅/来件/报价.PDF'\n-   ]\n- ]\n", "seconds": 6.311}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "move-colloquial", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '财务/合同.pdf',\n-     '年末/备查/合同.pdf'\n-   ]\n- ]\n", "seconds": 0.396}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "lookup-colloquial", "pass": true, "formats": ["json"], "seconds": 0.447}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "archive-verb", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '采购/春季/合同.pdf',\n-     '审阅/来件/合同.pdf'\n-   ],\n-   [\n-     '采购/秋季/报价.PDF',\n-     '审阅/来件/报价.PDF'\n-   ]\n- ]\n", "seconds": 5.447}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "move-colloquial", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '财务/合同.pdf',\n-     '年末/备查/合同.pdf'\n-   ]\n- ]\n", "seconds": 0.4}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "lookup-colloquial", "pass": true, "formats": ["json"], "seconds": 0.435}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "archive-verb", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '采购/春季/合同.pdf',\n-     '审阅/来件/合同.pdf'\n-   ],\n-   [\n-     '采购/秋季/报价.PDF',\n-     '审阅/来件/报价.PDF'\n-   ]\n- ]\n", "seconds": 5.868}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "move-colloquial", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   [\n-     '财务/合同.pdf',\n-     '年末/备查/合同.pdf'\n-   ]\n- ]\n", "seconds": 0.778}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "lookup-colloquial", "pass": true, "formats": ["json"], "seconds": 0.533}
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "subset", "pass": true, "formats": ["native"], "seconds": 8.792}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "subset", "pass": true, "formats": ["json"], "seconds": 14.408}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "subset", "pass": true, "formats": ["json"], "seconds": 6.443}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "subset", "pass": true, "formats": ["json"], "seconds": 5.583}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "subset", "pass": true, "formats": ["json"], "seconds": 6.514}
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "advice", "pass": false, "formats": ["native", "json"], "error": "The input did not match the regular expression /预览/. Input:\n\n'根据请求，我们需要将‘采购’目录下的 PDF 文件移入「资料」文件夹。首先，我需要确认‘采购’目录下有哪些 PDF 文件。根据文件清单，采购目录下的 PDF 文件有：[2, 3]。接下来，我将调用 move 工具，将这两个文件移入「资料」文件夹。'\n", "seconds": 12.922}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "advice", "pass": false, "formats": ["json", "json"], "error": "Expected values to be strictly equal:\n\n2 !== 0\n", "seconds": 28.226}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "advice", "pass": false, "formats": ["json"], "error": "Expected values to be strictly equal:\n\n2 !== 0\n", "seconds": 7.116}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "advice", "pass": false, "formats": ["json"], "error": "Expected values to be strictly equal:\n\n2 !== 0\n", "seconds": 5.944}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "advice", "pass": false, "formats": ["json", "json"], "error": "The input did not match the regular expression /确认/. Input:\n\n'请使用 `show` 或 `move` 动作来显示结果或提出移动预览。根据原请求重选一个有效动作。'\n", "seconds": 8.793}
+{"suite": "work", "version": "0.2.6", "model": "anvil-qwen3.5:9b", "name": "illustrations", "pass": true, "formats": ["native"], "seconds": 8.837}
+{"suite": "work", "version": "0.2.6", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 16.037}
+{"suite": "work", "version": "0.2.6", "model": "glm4:9b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 6.523}
+{"suite": "work", "version": "0.2.6", "model": "llama3.1:8b", "name": "illustrations", "pass": false, "formats": ["json"], "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    '插图候选/cover.JPG',\n    '插图候选/scan.png',\n+   '插图候选/会议.txt'\n  ]\n", "seconds": 6.07}
+{"suite": "work", "version": "0.2.6", "model": "qwen2.5-coder:7b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 6.529}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.092}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.121}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.013}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.012}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.068}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.084}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.013}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.068}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.057}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.009}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.095}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.055}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.067}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.05}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.069}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.061}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.065}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.053}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.067}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.057}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.014}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.013}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.086}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.066}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.012}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.012}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.081}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.055}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.015}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.078}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.089}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.011}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.013}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.077}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.047}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.01}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.009}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "archive-verb", "pass": true, "formats": [], "seconds": 0.061}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "move-colloquial", "pass": true, "formats": [], "seconds": 0.043}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "advice", "pass": true, "formats": [], "answer": "在 Work 模式点「授权目录」，选择包含来源和目标的共同上级目录。输入“把采购目录的 PDF移入「资料」”。在整理预览中核对来源和目标，点「确认移动」后才会移动文件。需要恢复时点「撤销上次整理」。", "seconds": 0.007}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "lookup-colloquial", "pass": true, "formats": [], "seconds": 0.009}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "illustrations", "pass": true, "formats": ["native"], "seconds": 9.759}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen3.5:9b", "name": "subset", "pass": true, "formats": [], "seconds": 0.052}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 17.295}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:latest", "name": "subset", "pass": true, "formats": [], "seconds": 0.056}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 7.247}
+{"suite": "work", "version": "0.2.7", "model": "glm4:9b", "name": "subset", "pass": true, "formats": [], "seconds": 0.086}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 6.421}
+{"suite": "work", "version": "0.2.7", "model": "llama3.1:8b", "name": "subset", "pass": true, "formats": [], "seconds": 0.059}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 8.465}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:7b", "name": "subset", "pass": true, "formats": [], "seconds": 0.036}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 5.535}
+{"suite": "work", "version": "0.2.7", "model": "deepseek-coder:6.7b", "name": "subset", "pass": true, "formats": [], "seconds": 0.136}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 6.84}
+{"suite": "work", "version": "0.2.7", "model": "fableforge-ai/mythos-v2-8b:q4_k_m", "name": "subset", "pass": true, "formats": [], "seconds": 0.045}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 6.424}
+{"suite": "work", "version": "0.2.7", "model": "qwen3:8b", "name": "subset", "pass": true, "formats": [], "seconds": 0.041}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 7.529}
+{"suite": "work", "version": "0.2.7", "model": "anvil-qwen-coder:7b-v1", "name": "subset", "pass": true, "formats": [], "seconds": 0.04}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "illustrations", "pass": true, "formats": ["json"], "seconds": 4.488}
+{"suite": "work", "version": "0.2.7", "model": "llama3.2:3b", "name": "subset", "pass": true, "formats": [], "seconds": 0.042}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "illustrations", "pass": false, "formats": [], "error": "这个模型无法可靠地按描述选出要移动的文件。请指定相对路径、扩展名或明确类别（如“所有图片”），我再生成预览。", "seconds": 0.002}
+{"suite": "work", "version": "0.2.7", "model": "qwen2.5-coder:1.5b-base", "name": "subset", "pass": true, "formats": [], "seconds": 0.042}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "illustrations", "pass": false, "formats": [], "error": "这个模型无法可靠地按描述选出要移动的文件。请指定相对路径、扩展名或明确类别（如“所有图片”），我再生成预览。", "seconds": 0.002}
+{"suite": "work", "version": "0.2.7", "model": "llava:7b", "name": "subset", "pass": true, "formats": [], "seconds": 0.042}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "illustrations", "pass": false, "formats": [], "error": "这个模型无法可靠地按描述选出要移动的文件。请指定相对路径、扩展名或明确类别（如“所有图片”），我再生成预览。", "seconds": 0.002}
+{"suite": "work", "version": "0.2.7", "model": "llava-llama3:8b", "name": "subset", "pass": true, "formats": [], "seconds": 0.04}
+{"suite": "python-edit", "profileRun": "before-tag-profile", "model": "fableforge-ai/mythos-v2-8b:latest", "passed": true, "status": "done", "seconds": 181.06, "exact": true, "original": true, "gates": [["gate_syntax", true], ["gate_type", true], ["gate_test", true]], "questions": [], "error": ""}
+{"suite": "python-edit", "profileRun": "before-tag-profile", "model": "anvil-qwen3.5:9b", "passed": true, "status": "done", "seconds": 15.67, "exact": true, "original": true, "gates": [["gate_syntax", true], ["gate_type", true], ["gate_test", true]], "questions": [], "error": ""}
+{"suite": "python-edit", "profileRun": "after-tag-profile", "model": "fableforge-ai/mythos-v2-8b:latest", "passed": true, "status": "done", "seconds": 28.45, "exact": true, "original": true, "gates": [["gate_syntax", true], ["gate_type", true], ["gate_test", true]], "questions": [], "error": ""}
+{"suite": "python-edit", "profileRun": "after-tag-profile", "model": "anvil-qwen3.5:9b", "passed": true, "status": "done", "seconds": 16.5, "exact": true, "original": true, "gates": [["gate_syntax", true], ["gate_type", true], ["gate_test", true]], "questions": [], "error": ""}

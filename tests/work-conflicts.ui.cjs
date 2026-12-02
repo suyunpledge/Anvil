@@ -103,6 +103,19 @@ app.whenReady().then(async () => {
       await ui(model=>{document.querySelector('#chat-model').value=model},model)
       await click('chat-select')
       await wait(()=>document.querySelector('#chat-release').hidden===false && !document.querySelector('#chat-send').disabled)
+      if(index===0){
+        await ui(()=>{document.querySelector('#chat-model').value=''})
+        await submit('请把合同.pdf挪到「备查」。')
+        await wait(()=>document.querySelector('#chat-log').textContent.includes('请用相对路径指定来源') && !document.querySelector('#chat-send').disabled)
+        assert.equal(await ui(()=>document.querySelector('#chat-preview').hidden),true)
+        await submit('请把甲/合同.pdf挪到「备查」。')
+        await wait(()=>!document.querySelector('#chat-preview').hidden && !document.querySelector('#chat-discard').disabled)
+        assert.equal(read('甲/合同.pdf'),'甲/合同.pdf')
+        await click('chat-discard')
+        await wait(()=>document.querySelector('#chat-preview').hidden && !document.querySelector('#chat-send').disabled)
+        await ui(model=>{document.querySelector('#chat-model').value=model},model)
+        console.log('PASS Work clarification and exact path preview with no selected model')
+      }
       await submit('把甲/合同.pdf、乙/合同.pdf和丙/清单.txt一起移入「归档」。')
       await wait(()=>!document.querySelector('#chat-preview').hidden && !document.querySelector('#chat-apply').disabled)
       const rowA='select[aria-label="甲/合同.pdf 的同名处理方式"]'
