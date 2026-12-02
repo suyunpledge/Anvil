@@ -58,14 +58,14 @@ export function registerChat(window: () => BrowserWindow) {
     workRoot = root; rootId = identity
     return { file: root, undo }
   }))
-  ipcMain.handle('work:send', (_e, model: string, prompt: string) => exclusive(async () => {
+  ipcMain.handle('work:send', (_e, model: string, prompt: string, viewOnly?: boolean) => exclusive(async () => {
     if (!workRoot || plan || typeof prompt !== 'string') throw new Error('请先授权目录并处理已有提议')
     controller = new AbortController()
-    const timeout = setTimeout(() => controller?.abort(), 150000)
+    const timeout = setTimeout(() => controller?.abort(new Error('本地模型处理超过 150 秒，本轮整理已停止')), 150000)
     try {
       const inv = await work.inventory(workRoot, controller.signal)
       if (inv.identity !== rootId) throw new Error('目录已被替换，请重新授权')
-      const result = await planWork(model, prompt, inv, controller.signal, transcript)
+      const result = await planWork(model, prompt, inv, controller.signal, transcript, viewOnly === true)
       const review = result.moves.length ? await work.review(inv,result.moves) : null
       controller.signal.throwIfAborted()
       plan = review ? { id: randomUUID(), inv, proposals:result.moves, ...review } : undefined
@@ -116,16 +116,16 @@ export function registerChat(window: () => BrowserWindow) {
     return { file, undo }
   }))
   ipcMain.handle('chat:release', () => exclusive(async () => reset()))
-  ipcMain.handle('chat:cancel', () => controller?.abort())
+  ipcMain.handle('chat:cancel', () => controller?.abort(new Error('已取消本轮生成')))
   ipcMain.handle('chat:discard', () => exclusive(async () => { draft = undefined; plan = undefined }))
-  ipcMain.handle('chat:send', (_e, model: string, prompt: string) => exclusive(async () => {
+  ipcMain.handle('chat:send', (_e, model: string, prompt: string, viewOnly?: boolean) => exclusive(async () => {
     if (workRoot || draft) throw new Error('请先退出 Work 或处理上一次修改提议')
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 8000) throw new Error('请输入 1 至 8000 个字符')
     controller = new AbortController()
-    const timeout = setTimeout(() => controller?.abort(), 150000)
+    const timeout = setTimeout(() => controller?.abort(new Error('本地模型处理超过 150 秒，本轮请求已停止')), 150000)
     try {
       const before = file ? await snapshot(file) : ''
-      const result = await generate(model, prompt, file, before, transcript, controller.signal)
+      const result = await generate(model, prompt, file, before, transcript, controller.signal, viewOnly === true)
       controller.signal.throwIfAborted()
       if (result.needsFile) return { needsFile: true, answer: result.answer, tools: [], patch: null }
       draft = result.draft ? { ...result.draft, id: randomUUID(), file, before } : undefined

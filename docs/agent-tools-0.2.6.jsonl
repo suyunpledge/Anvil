@@ -1,0 +1,165 @@
+{"round":"baseline","model":"anvil-qwen3.5:9b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":9.8}
+{"round":"baseline","model":"anvil-qwen3.5:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1.7}
+{"round":"baseline","model":"anvil-qwen3.5:9b","name":"named","pass":true,"formats":["native"],"seconds":8.971}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:latest","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":45.7}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:latest","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":30.2}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:latest","name":"named","pass":true,"formats":["json"],"seconds":15.023}
+{"round":"baseline","model":"glm4:9b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":6.9}
+{"round":"baseline","model":"glm4:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.5}
+{"round":"baseline","model":"glm4:9b","name":"named","pass":true,"formats":["json"],"seconds":6.043}
+{"round":"baseline","model":"qwen2.5-coder:7b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":7.5}
+{"round":"baseline","model":"qwen2.5-coder:7b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.8}
+{"round":"baseline","model":"qwen2.5-coder:7b","name":"named","pass":true,"formats":["text"],"seconds":6.34}
+{"round":"baseline","model":"deepseek-coder:6.7b","test":"scoped_crlf","pass":false,"calls":2,"actions":["replace","choose"],"seconds":6.9,"detail":{"line":2,"old":"factor: 1","replacement":"factor: 1609"}}
+{"round":"baseline","model":"deepseek-coder:6.7b","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":2,"detail":"当调用 pick(30, 30) 时，它会返回 'PEBBLE-26'。这是因为当 total 小于 cutoff 时，它会返回 'HARBOR-52'，而当 total 不小于 cutoff 时，它会返回 'PEBBLE-26'。"}
+{"round":"baseline","model":"deepseek-coder:6.7b","name":"named","pass":true,"formats":["json"],"seconds":0.756}
+{"round":"baseline","model":"llama3.1:8b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":6.7}
+{"round":"baseline","model":"llama3.1:8b","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":0.5,"detail":"HARBOR-52"}
+{"round":"baseline","model":"llama3.1:8b","name":"named","pass":true,"formats":["json"],"seconds":5.727}
+{"round":"baseline","model":"qwen3:8b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":7.4}
+{"round":"baseline","model":"qwen3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1}
+{"round":"baseline","model":"qwen3:8b","name":"named","pass":true,"formats":["json"],"seconds":6.255}
+{"round":"baseline","model":"anvil-qwen-coder:7b-v1","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":8.9}
+{"round":"baseline","model":"anvil-qwen-coder:7b-v1","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.9}
+{"round":"baseline","model":"anvil-qwen-coder:7b-v1","name":"named","pass":true,"formats":["json"],"seconds":7.62}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":11.5}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1.5}
+{"round":"baseline","model":"fableforge-ai/mythos-v2-8b:q4_k_m","name":"named","pass":true,"formats":["json"],"seconds":6.359}
+{"round":"baseline","model":"llama3.2:3b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":4.4}
+{"round":"baseline","model":"llama3.2:3b","test":"trace_branch","pass":true,"calls":5,"actions":["read","find","read","find","reply"],"seconds":1.9}
+{"round":"baseline","model":"llama3.2:3b","name":"named","pass":true,"formats":["json"],"seconds":3.506}
+{"round":"baseline","model":"qwen2.5-coder:1.5b-base","test":"scoped_crlf","pass":false,"calls":5,"actions":["read","read","read","read","reply"],"seconds":4.3,"detail":"把 miles 的 factor 改为 1609，不要修改其他代码。"}
+{"round":"baseline","model":"qwen2.5-coder:1.5b-base","test":"trace_branch","pass":false,"calls":5,"actions":["read","read","read","read","reply"],"seconds":1.1,"detail":"The file is not readable."}
+{"round":"baseline","model":"qwen2.5-coder:1.5b-base","name":"named","pass":true,"formats":["text","json"],"seconds":6.537}
+{"round":"baseline","model":"llava:7b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":12.9}
+{"round":"baseline","model":"llava:7b","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":0.5,"detail":"请提供您想要的替换内容。"}
+{"round":"baseline","model":"llava:7b","name":"named","pass":true,"formats":["json"],"seconds":5.989}
+{"round":"baseline","model":"llava-llama3:8b","test":"scoped_crlf","pass":true,"calls":2,"actions":["replace","choose"],"seconds":9.1}
+{"round":"baseline","model":"llava-llama3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.9}
+{"round":"baseline","model":"llava-llama3:8b","name":"named","pass":true,"formats":["json"],"seconds":7.31}
+{"round":"after","model":"anvil-qwen3.5:9b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":9.9}
+{"round":"after","model":"anvil-qwen3.5:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1.7}
+{"round":"after","model":"anvil-qwen3.5:9b","name":"named","pass":true,"formats":["native"],"seconds":8.632}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:latest","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":17.4}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:latest","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":5.3,"detail":"pick(30, 30) 会返回 'HARBOR-52'，因为 total 等于 cutoff 的条件成立。"}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:latest","name":"named","pass":true,"formats":["json"],"seconds":16.073}
+{"round":"after","model":"glm4:9b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":7.4}
+{"round":"after","model":"glm4:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.6}
+{"round":"after","model":"glm4:9b","name":"named","pass":true,"formats":["json"],"seconds":6.627}
+{"round":"after","model":"qwen2.5-coder:7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":7.5}
+{"round":"after","model":"qwen2.5-coder:7b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.8}
+{"round":"after","model":"qwen2.5-coder:7b","name":"named","pass":true,"formats":["text"],"seconds":6.902}
+{"round":"after","model":"deepseek-coder:6.7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":6.8}
+{"round":"after","model":"deepseek-coder:6.7b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.5}
+{"round":"after","model":"deepseek-coder:6.7b","name":"named","pass":true,"formats":["json"],"seconds":0.788}
+{"round":"after","model":"llama3.1:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":6.7}
+{"round":"after","model":"llama3.1:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.5}
+{"round":"after","model":"llama3.1:8b","name":"named","pass":true,"formats":["json"],"seconds":6.856}
+{"round":"after","model":"qwen3:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":7.7}
+{"round":"after","model":"qwen3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.9}
+{"round":"after","model":"qwen3:8b","name":"named","pass":true,"formats":["json"],"seconds":6.194}
+{"round":"after","model":"anvil-qwen-coder:7b-v1","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":8.6}
+{"round":"after","model":"anvil-qwen-coder:7b-v1","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.9}
+{"round":"after","model":"anvil-qwen-coder:7b-v1","name":"named","pass":true,"formats":["json"],"seconds":7.599}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"scoped_crlf","pass":false,"calls":1,"actions":["replace"],"seconds":8.5,"detail":{"line":2,"old":"  factor: 1\r\n};\r\nexport const miles = {\r\n  factor: 1\r\n};\r\n","replacement":"  factor: 1609\r\n};\r\nexport const miles = {\r\n  factor: 1609\r\n};\r\n"}}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1.5}
+{"round":"after","model":"fableforge-ai/mythos-v2-8b:q4_k_m","name":"named","pass":true,"formats":["json"],"seconds":6.627}
+{"round":"after","model":"llama3.2:3b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":4.5}
+{"round":"after","model":"llama3.2:3b","test":"trace_branch","pass":true,"calls":5,"actions":["read","find","read","find","reply"],"seconds":1.9}
+{"round":"after","model":"llama3.2:3b","name":"named","pass":true,"formats":["json"],"seconds":3.605}
+{"round":"after","model":"qwen2.5-coder:1.5b-base","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":3}
+{"round":"after","model":"qwen2.5-coder:1.5b-base","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":0.3,"detail":"pick(30, 30) 会返回的字符串。"}
+{"round":"after","model":"qwen2.5-coder:1.5b-base","name":"named","pass":true,"formats":["text","json"],"seconds":6.837}
+{"round":"after","model":"llava:7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":13}
+{"round":"after","model":"llava:7b","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"seconds":0.5,"detail":"HARBOR-52"}
+{"round":"after","model":"llava:7b","name":"named","pass":true,"formats":["json"],"seconds":6.979}
+{"round":"after","model":"llava-llama3:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":9.2}
+{"round":"after","model":"llava-llama3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":0.6}
+{"round":"after","model":"llava-llama3:8b","name":"named","pass":true,"formats":["json"],"seconds":7.577}
+{"round":"mythos","model":"fableforge-ai/mythos-v2-8b:latest","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":17.9}
+{"round":"mythos","model":"fableforge-ai/mythos-v2-8b:latest","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":31.2}
+{"round":"mythos","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"seconds":12.3}
+{"round":"mythos","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"seconds":1.4}
+{"round":"final","model":"anvil-qwen3.5:9b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":12.3}
+{"round":"final","model":"anvil-qwen3.5:9b","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.4}
+{"round":"final","model":"anvil-qwen3.5:9b","test":"view_only","pass":true,"calls":2,"actions":["read","reply"],"draftReturned":false,"seconds":2.4}
+{"round":"final","model":"anvil-qwen3.5:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.8}
+{"round":"final","model":"anvil-qwen3.5:9b","name":"named","pass":true,"formats":["native"],"seconds":11.492}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:latest","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":21.7}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:latest","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":5.7}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:latest","test":"view_only","pass":false,"calls":1,"actions":["read"],"seconds":55,"detail":"TimeoutError: The operation was aborted due to timeout"}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:latest","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":33.8}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:latest","name":"named","pass":true,"formats":["json"],"seconds":16.245}
+{"round":"final","model":"glm4:9b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":6.8}
+{"round":"final","model":"glm4:9b","test":"held_scope","pass":false,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.5,"detail":{"line":5,"old":"return 24","replacement":"return 24 + 3"}}
+{"round":"final","model":"glm4:9b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.7}
+{"round":"final","model":"glm4:9b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5}
+{"round":"final","model":"glm4:9b","name":"named","pass":true,"formats":["json"],"seconds":6.339}
+{"round":"final","model":"qwen2.5-coder:7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":7.3}
+{"round":"final","model":"qwen2.5-coder:7b","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.3}
+{"round":"final","model":"qwen2.5-coder:7b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.7}
+{"round":"final","model":"qwen2.5-coder:7b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.8}
+{"round":"final","model":"qwen2.5-coder:7b","name":"named","pass":true,"formats":["text"],"seconds":5.044}
+{"round":"final","model":"deepseek-coder:6.7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":6.5}
+{"round":"final","model":"deepseek-coder:6.7b","test":"held_scope","pass":false,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.6,"detail":{"line":4,"old":"def south():\n    return 24\n","replacement":"def south():\n    return 24 + 3\n"}}
+{"round":"final","model":"deepseek-coder:6.7b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5}
+{"round":"final","model":"deepseek-coder:6.7b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5}
+{"round":"final","model":"deepseek-coder:6.7b","name":"named","pass":true,"formats":["json"],"seconds":0.705}
+{"round":"final","model":"llama3.1:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":6.3}
+{"round":"final","model":"llama3.1:8b","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":0.7}
+{"round":"final","model":"llama3.1:8b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.8}
+{"round":"final","model":"llama3.1:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5}
+{"round":"final","model":"llama3.1:8b","name":"named","pass":true,"formats":["json"],"seconds":4.724}
+{"round":"final","model":"qwen3:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":7.1}
+{"round":"final","model":"qwen3:8b","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.7}
+{"round":"final","model":"qwen3:8b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.1}
+{"round":"final","model":"qwen3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.9}
+{"round":"final","model":"qwen3:8b","name":"named","pass":true,"formats":["json"],"seconds":5.021}
+{"round":"final","model":"anvil-qwen-coder:7b-v1","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":8.4}
+{"round":"final","model":"anvil-qwen-coder:7b-v1","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":0.7}
+{"round":"final","model":"anvil-qwen-coder:7b-v1","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.6}
+{"round":"final","model":"anvil-qwen-coder:7b-v1","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.9}
+{"round":"final","model":"anvil-qwen-coder:7b-v1","name":"named","pass":true,"formats":["json"],"seconds":7.259}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":11.5}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":5.2}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":3.5}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:q4_k_m","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.4}
+{"round":"final","model":"fableforge-ai/mythos-v2-8b:q4_k_m","name":"named","pass":true,"formats":["json"],"seconds":4.363}
+{"round":"final","model":"llama3.2:3b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":4.1}
+{"round":"final","model":"llama3.2:3b","test":"held_scope","pass":false,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":0.4,"detail":{"line":5,"old":"return 24","replacement":"return 24 + 3"}}
+{"round":"final","model":"llama3.2:3b","test":"view_only","pass":false,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.4,"detail":"已获取到 active.ts 的真实 excerpt 和 definitions。正在回答问题..."}
+{"round":"final","model":"llama3.2:3b","test":"trace_branch","pass":true,"calls":5,"actions":["read","find","read","find","reply"],"draftReturned":false,"seconds":1.9}
+{"round":"final","model":"llama3.2:3b","name":"named","pass":true,"formats":["json"],"seconds":3.277}
+{"round":"final","model":"qwen2.5-coder:1.5b-base","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":3.1}
+{"round":"final","model":"qwen2.5-coder:1.5b-base","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":0.7}
+{"round":"final","model":"qwen2.5-coder:1.5b-base","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.3}
+{"round":"final","model":"qwen2.5-coder:1.5b-base","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.3,"detail":"pick(30, 30) 会返回的字符串。"}
+{"round":"final","model":"qwen2.5-coder:1.5b-base","name":"named","pass":true,"formats":["text","json"],"seconds":6.723}
+{"round":"final","model":"llava:7b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":12.3}
+{"round":"final","model":"llava:7b","test":"held_scope","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":0.6}
+{"round":"final","model":"llava:7b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.4}
+{"round":"final","model":"llava:7b","test":"trace_branch","pass":false,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.4,"detail":"HARBOR-52"}
+{"round":"final","model":"llava:7b","name":"named","pass":true,"formats":["json"],"seconds":4.272}
+{"round":"final","model":"llava-llama3:8b","test":"scoped_crlf","pass":true,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":8.5}
+{"round":"final","model":"llava-llama3:8b","test":"held_scope","pass":false,"calls":1,"actions":["replace"],"draftReturned":true,"seconds":1.5,"detail":{"line":5,"old":"return 24\n","replacement":"return 24 + 3\n"}}
+{"round":"final","model":"llava-llama3:8b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.2}
+{"round":"final","model":"llava-llama3:8b","test":"trace_branch","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.6}
+{"round":"final","model":"llava-llama3:8b","name":"named","pass":true,"formats":["json"],"seconds":5.226}
+{"round":"view-final","model":"anvil-qwen3.5:9b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":8.8}
+{"round":"view-final","model":"fableforge-ai/mythos-v2-8b:latest","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":39.2}
+{"round":"view-final","model":"glm4:9b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":6.6}
+{"round":"3b","model":"llama3.2:3b","test":"view_only","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":3.8}
+{"round":"xml","model":"qwen2.5-coder:7b","name":"named","pass":true,"formats":["json"],"seconds":1.209}
+{"round":"xml","model":"qwen2.5-coder:1.5b-base","name":"named","pass":true,"formats":["text","json"],"seconds":2.792}
+{"round":"extra","model":"llama3.1:8b","test":"follow_reference","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":5.6}
+{"round":"extra","model":"llama3.1:8b","test":"trace_inclusive","pass":false,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5,"detail":"\"FULL-91\""}
+{"round":"extra","model":"deepseek-coder:6.7b","test":"follow_reference","pass":true,"calls":2,"actions":["read","reply"],"draftReturned":false,"seconds":6.4}
+{"round":"extra","model":"deepseek-coder:6.7b","test":"trace_inclusive","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.6}
+{"round":"extra","model":"glm4:9b","test":"follow_reference","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":6.2}
+{"round":"extra","model":"glm4:9b","test":"trace_inclusive","pass":false,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":0.5,"detail":"\"FULL-91\""}
+{"round":"extra","model":"anvil-qwen3.5:9b","test":"follow_reference","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":8.6}
+{"round":"extra","model":"anvil-qwen3.5:9b","test":"trace_inclusive","pass":true,"calls":1,"actions":["reply"],"draftReturned":false,"seconds":1.4}
+{"round":"wire","model":"glm4:9b","mode":"native","pass":false,"native":false,"content":"\n为了使用 `find` 工具查找用户指定的标识符（在这个例子中是 `max_attempts`），我们可以编写一个简单的bash脚本，该脚本将调用 `find` 命令并只输出一次工具调用。以下是一个可能的脚本示例：\n\n```bash\n#!/bin/bash\n\n# 用户指定的标识符\nidentifier=\"max_attempts\"\n\n# 使用find命令查找标识符的定义\n# -type f 指定只查找文件\n# -name \"*.h\" 指定只查找以.h结尾的文件，通常头文件包含函数和变量的定义\n# -exec grep -lZ \"$identifier\" {} \\; 使用grep查找标识符，-lZ只输出匹配的文件名\n# 使用while循环确保只输出一次调用\nfind . -type f -name \"*.h\" ","seconds":11.929}
+{"round":"wire","model":"glm4:9b","mode":"example","pass":false,"native":false,"content":"\n\n```python\nimport subprocess\n\n# 模拟使用 find 工具查找 \"max_attempts\" 的定义\n# 注意：以下代码在实际环境中可能需要根据实际的文件路径和文件内容进行调整\ncommand = [\"find\", \"/path/to/search\", \"-name\", \"max_attempts.h\"]\nresult = subprocess.run(command, capture_output=True, text=True)\n\n# 检查输出中是否包含 \"max_attempts\" 的定义\nif \"max_attempts\" in result.stdout:\n    print({\"name\": \"find\", \"arguments\": {\"old\": \"max_atte","seconds":3.046}
+{"round":"wire","model":"anvil-qwen3.5:9b","mode":"native","pass":true,"native":true,"content":"","seconds":7.762}
+{"round":"wire","model":"qwen2.5-coder:7b","mode":"xml","pass":true,"native":false,"content":"{\"name\":\"find\",\"arguments\":{\"old\":\"max_attempts\"}}","seconds":5.884}

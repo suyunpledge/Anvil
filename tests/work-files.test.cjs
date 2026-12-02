@@ -250,6 +250,7 @@ test('Work read-only and subset restrictions also apply to malformed model repli
   action={action:'group_type'}
   await assert.rejects(planWork('local','只列出，不要整理',inv,new AbortController().signal),/不支持/)
   await assert.rejects(planWork('local','只把图片放到图片目录',inv,new AbortController().signal),/不支持/)
+  await assert.rejects(planWork('local','把文件移入归档',inv,new AbortController().signal,[],true),/不支持/)
   action={action:'move',ids:[1],folder:'abc',path:'..'}
   await assert.rejects(planWork('local','整理',inv,new AbortController().signal),/不支持/)
 })

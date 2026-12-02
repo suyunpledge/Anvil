@@ -3,6 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import * as fsSvc from './fs-service'
 import * as runner from './runner'
+import { stopLocalOllama } from './ollama-service'
 import * as debug from './debug-host'
 import { registerChat } from './chat-host'
 import * as term from './term-host'
@@ -131,6 +132,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  stopLocalOllama()
   cancelChat?.()
   debug.shutdown()
   runner.shutdownAll()

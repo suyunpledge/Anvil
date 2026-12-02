@@ -115,8 +115,9 @@ async function main() {
     const res = await fetchLocal(url, options)
     if (url.endsWith('/chat') && res.ok) {
       const msg = (await res.clone().json()).message
-      formats.push(msg?.tool_calls?.length ? 'native' : /^\s*<(tool_call|tools)>/.test(msg?.content) ? 'xml' :
-        /^\s*\{/.test(msg?.content) ? 'json' : 'text')
+      const raw = (msg?.content ?? '').trim().replace(/^`{3}(?:json|xml)?\s*\n([\s\S]*?)\n`{3}$/i, '$1').trim()
+      formats.push(msg?.tool_calls?.length ? 'native' : /^<(tool_call|tools)>/.test(raw) ? 'xml' :
+        raw.startsWith('{') ? 'json' : 'text')
     }
     return res
   }
@@ -137,7 +138,8 @@ async function main() {
     for(const name of ['合同.pdf','合同 (1).pdf']) await fs.writeFile(path.join(conflict,'签署/完成',name),'original:'+name)
     await fs.mkdir(path.join(large,'其他'))
     for(let i=0;i<125;i++) await fs.writeFile(path.join(large,'其他',i+'.txt'),'filler')
-    for (const model of tags) for (const c of recursiveCases) {
+    const selected = process.env.ANVIL_BENCH_CASES?.split(',')
+    for (const model of tags) for (const c of recursiveCases.filter(c=>!selected || selected.includes(c.name))) {
       const start=Date.now()
       formats.length=0
       try {
@@ -145,7 +147,7 @@ async function main() {
         console.log(JSON.stringify({model,name:c.name,pass:true,formats,seconds:(Date.now()-start)/1000}))
       } catch(e) {process.exitCode=1;console.log(JSON.stringify({model,name:c.name,pass:false,formats,error:e.message,seconds:(Date.now()-start)/1000}))}
     }
-    for (const model of tags) for (const [name, request, expected] of cases) {
+    for (const model of tags) for (const [name, request, expected] of cases.filter(([name])=>!selected || selected.includes(name))) {
       const start = Date.now()
       formats.length = 0
       try {

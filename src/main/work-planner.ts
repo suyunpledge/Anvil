@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { decodeCall, modelOptions } from './model-protocol'
-import { models, type Message } from './local-chat'
+import { modelEndpoint, type Message } from './local-chat'
 import { destinationPath, relativeFolder, sourcePath, type Inventory, type Move, type WorkFile } from './work-files'
 
 const groups: Record<string, string> = Object.fromEntries(Object.entries({
@@ -92,14 +92,14 @@ function explicitSources(source: string, files: WorkFile[]) {
   }
   return found.length && /^(?:\u0001|以及|和|与|及|、|，|,|\s|[「」“”"'])+$/.test(rest) ? found : undefined
 }
-export async function planWork(model: string, request: string, inv: Inventory, signal: AbortSignal, history: Message[] = []) {
-  if (!(await models()).includes(model)) throw new Error('请选择已安装的本地模型')
+export async function planWork(model: string, request: string, inv: Inventory, signal: AbortSignal, history: Message[] = [], viewOnly = false) {
+  const endpoint = await modelEndpoint(model)
   if (!request.trim() || request.length > 4000) throw new Error('请输入 1 至 4000 个字符')
   if (!inv.files.length) return listing([])
   const rows = inv.files.slice(0, 121).map(f => [f.id, sourcePath(f)])
   const compact = inv.files.length > 120 || JSON.stringify(rows).length > 10000
   const files = compact ? [] : rows
-  const readOnly = /只(?:看|读|列|显示|统计|查询)|(?:不要|别|不用|禁止)(?:移动|整理|更改|修改|执行)(?!其他|其它|其余)|\bread.only\b|\b(?:do not|don't) (?:move|modify)(?! (?:other|anything else))/i.test(request)
+  const readOnly = viewOnly || /只(?:看|读|列|显示|统计|查询)|(?:不要|别|不用|禁止)(?:移动|整理|更改|修改|执行)(?!其他|其它|其余)|\bread.only\b|\b(?:do not|don't) (?:move|modify)(?! (?:other|anything else))/i.test(request)
   const transfer = /移动|移到|移入|移至|搬到|放到|放进|放入|收进|\bmove\b/i.test(request)
   const searchOnly = !transfer && /查找|搜索|找出|找一下|找一找|列出|查询|\b(?:search|find|list)\b/i.test(request)
   const changing = !readOnly && !searchOnly && (transfer || /整理|分类|归类|归档|organize|sort|group/i.test(request))
@@ -127,6 +127,7 @@ export async function planWork(model: string, request: string, inv: Inventory, s
     ? ' 示例：只把 2 号文件移入「备份」 → {"action":"move","ids":[2],"folder":"备份"}。' : '') },
     ...history.slice(-4), { role: 'user', content: JSON.stringify({ files: bound ? undefined : named ? named.map(f=>[f.id,sourcePath(f)]) : files, count: inv.files.length,
       ...(bound && { filters: binding, matchCount: bound.length, action: boundAction }),
+      ...(viewOnly && { permission: '本轮仅查看，禁止生成移动提议。' }),
       available: allowed.map(s=>s.properties.action.const), hintSelection: 'show(ids) 与 move(ids,folder) 都使用真实编号。show 只返回所有匹配项，零匹配用空数组。精确文件名应匹配最后一个路径分量。',
       ...(target && { targetFolder: target.folder }), ...(named && { candidateIds: named.map(f=>f.id) }),
       ...(compact && { hint: '清单较大，请按请求构造筛选条件，工具会在整棵树执行。' }), request }) }]
@@ -144,10 +145,10 @@ export async function planWork(model: string, request: string, inv: Inventory, s
       return { type: 'function', function: { name: action.const, description: descriptions[action.const], parameters: {
         type: 'object', properties, required: s.required.filter(k => k !== 'action') } } }
     }) } : { format: { anyOf: allowed } }
-    const res = await fetch('http://127.0.0.1:11434/api/chat', { method: 'POST', redirect: 'error', signal,
+    const res = await fetch(endpoint, { method: 'POST', redirect: 'error', signal,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model,
         messages: tryXml ? [...messages, { role: 'user', content: '仅返回一个完整 <tool_call>{"name":"工具名","arguments":{参数}}</tool_call>。本轮工具定义：' + JSON.stringify(allowed.map(s => ({ name: s.properties.action.const, fields: s.required.filter(k => k !== 'action') }))) }] : messages, ...transport,
-        stream: false, ...modelOptions(model, true), options: { temperature: 0, num_ctx: JSON.stringify(files).length + request.length > 3000 ? 8192 : 4096, num_predict: compact ? 256 : 144 + files.length * 3 } }) })
+        stream: false, ...modelOptions(model, 'work'), options: { temperature: 0, num_ctx: JSON.stringify(files).length + request.length > 3000 ? 8192 : 4096, num_predict: compact ? 256 : 144 + files.length * 3 } }) })
     if (!res.ok) {
       if (tryNative && res.status === 400) { await res.text(); continue }
       throw new Error('本地模型返回 ' + res.status + '：' + (await res.text()).slice(0, 300))

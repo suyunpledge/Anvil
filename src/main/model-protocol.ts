@@ -40,8 +40,8 @@ export function decodeCall(message: { content?: string; tool_calls?: unknown[] }
   return call
 }
 
-export function modelOptions(model: string, work = false) {
-  return /qwen3(?:\.5)?[:/-]/i.test(model) || (work && /mythos-v2/i.test(model)) ? { think: false } : {}
+export function modelOptions(model: string, task: 'edit' | 'read' | 'work' = 'read') {
+  return /qwen3(?:\.5)?[:/-]/i.test(model) || (/mythos-v2/i.test(model) && (task === 'work' || (task === 'edit' && /:latest$/i.test(model)))) ? { think: false } : {}
 }
 export function protocolHint(model: string): string {
   if (/glm.?4/i.test(model)) return '只输出一条 JSON。示例：查找标识符 → {"action":"find","old":"limit"}；将 limit = 2 改为 3 → {"action":"replace","old":"limit = 2","replacement":"limit = 3"}。'

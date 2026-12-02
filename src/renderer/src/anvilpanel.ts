@@ -39,6 +39,7 @@ export function initAnvilPanel(): void {
         `<button class="mini-btn" id="chat-select">${icon('link')}<span>选择授权文件</span></button>` +
         `<button class="mini-btn icon-only" id="chat-release" title="解除授权" aria-label="解除授权" hidden>${icon('unlink')}</button>` +
       '</div>' +
+      '<label class="chat-permission"><input id="chat-view-only" type="checkbox"> 仅查看（禁止修改和移动提议）</label>' +
       '<div id="chat-intro"></div>' +
       '<div id="chat-log" role="log" aria-live="polite"></div>' +
       '<section id="chat-preview" hidden>' +
@@ -70,6 +71,10 @@ export function initAnvilPanel(): void {
     else b.textContent = text
   }
   const select = $('chat-model') as HTMLSelectElement
+  const viewOnly = $('chat-view-only') as HTMLInputElement
+  viewOnly.checked = localStorage.getItem('anvil.chat.viewOnly') === 'true'
+  viewOnly.onchange = () => localStorage.setItem('anvil.chat.viewOnly', String(viewOnly.checked))
+  select.onchange = () => localStorage.setItem('anvil.chat.model', select.value)
   const input = $('chat-input') as HTMLTextAreaElement
   let file = '', patch = '', undo = false, busy = false, generating = false
   const mode = $('chat-mode') as HTMLSelectElement
@@ -101,6 +106,7 @@ export function initAnvilPanel(): void {
     setLabel('chat-undo', work ? '撤销上次整理' : '撤销上次修改')
     button('chat-release').hidden = !file
     button('chat-release').disabled = busy
+    viewOnly.disabled = busy || Boolean(patch)
     select.disabled = busy
     for (const id of ['chat-refresh','chat-apply','chat-discard']) button(id).disabled = busy
     button('chat-send').disabled = busy || !select.value || Boolean(patch)
@@ -148,17 +154,26 @@ export function initAnvilPanel(): void {
     controls()
     $('chat-status').textContent = status
     $('chat-status').classList.remove('error')
-    try { await fn(); $('chat-status').textContent = '' }
+    const statusNode = $('chat-status')
+    const started = Date.now()
+    const timer = generating ? setInterval(() => {
+      if (generating) statusNode.dataset.elapsed = ' · ' + Math.floor((Date.now() - started) / 1000) + ' 秒'
+      else delete statusNode.dataset.elapsed
+    }, 1000) : undefined
+    try { await fn(); statusNode.textContent = '' }
     catch (e) {
       $('chat-status').textContent = String(e).replace(/^Error: Error invoking remote method '[^']+': (?:Error: )?/, '')
       $('chat-status').classList.add('error')
     }
-    finally { busy = generating = false; controls() }
+    finally { clearInterval(timer); delete statusNode.dataset.elapsed; busy = generating = false; controls() }
   }
   async function refresh(): Promise<void> {
-    const previous = select.value
+    const previous = select.value || localStorage.getItem('anvil.chat.model') || ''
     const names = await window.ide.chatModels()
-    select.replaceChildren(...names.map(name => new Option(name, name)))
+    select.replaceChildren(...names.map(name => {
+      const kind = /1\.5b-base/i.test(name) ? ' · 补全基座' : /llava/i.test(name) ? ' · 视觉模型' : ''
+      return new Option(name + kind, name)
+    }))
     if (names.includes(previous)) select.value = previous
     $('st-anvil').textContent = names.length ? 'AI：本地模型就绪' : 'AI：未安装聊天模型'
     $('anvil-dot').textContent = '本地 AI'
@@ -282,14 +297,14 @@ export function initAnvilPanel(): void {
       if (work) {
         if (!file && !await chooseFile()) return
         say('你', prompt)
-        const result = await window.ide.workSend(select.value, prompt)
+        const result = await window.ide.workSend(select.value, prompt, viewOnly.checked)
         say('助手', result.answer)
         showWorkPreview(result.preview)
         if (input.value.trim() === prompt) { input.value = ''; autoGrow() }
         return
       }
       say('你', prompt)
-      let result = await window.ide.chatSend(select.value, prompt)
+      let result = await window.ide.chatSend(select.value, prompt, viewOnly.checked)
       if (result.needsFile) {
         generating = false
         controls()
@@ -302,7 +317,7 @@ export function initAnvilPanel(): void {
         generating = true
         controls()
         $('chat-status').textContent = '正在读取授权文件并处理请求…'
-        result = await window.ide.chatSend(select.value, prompt)
+        result = await window.ide.chatSend(select.value, prompt, viewOnly.checked)
       }
       if (input.value.trim() === prompt) { input.value = ''; autoGrow() }
       say('助手', result.answer)

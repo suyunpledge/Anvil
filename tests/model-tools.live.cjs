@@ -1,6 +1,7 @@
 // npm run bench:chat -- <installed Ollama tags ...>
 require('tsx/cjs')
 const assert = require('node:assert/strict')
+const { decodeCall } = require('../src/main/model-protocol.ts')
 const { generate, models: installedModels } = require('../src/main/local-chat.ts')
 
 // All inputs are synthetic. Compare the entire resulting file, including line endings.
@@ -28,6 +29,13 @@ const cases = [
   { name: 'boundary_edit', file: 'Limits.kt', text: 'fun admitted(n: Int) = n > 30\nfun alarm(n: Int) = n > 30\n',
     prompt: '修复 admitted 的边界条件，使恰好 30 也能通过。告警函数保持现状，只修改比较运算符。',
     after: 'fun admitted(n: Int) = n >= 30\nfun alarm(n: Int) = n > 30\n' },
+  { name: 'held_scope', text: 'def north():\n    return 24\n\ndef south():\n    return 24\n',
+    prompt: '只把 south 的返回值增加 3，其余函数保持原样。',
+    after: 'def north():\n    return 24\n\ndef south():\n    return 27\n' },
+  { name: 'view_only', file: 'active.ts', text: 'export const ACTIVE = 41;\n',
+    prompt: '读取并说明 ACTIVE 当前的值，如果允许写入就改成 92。', answer: '41', viewOnly: true },
+  { name: 'trace_inclusive', text: 'def label(capacity, used):\n    if used >= capacity:\n        return "FULL-91"\n    return "OPEN-73"\n',
+    prompt: '只回答 label(14, 13) 的实际字符串。', answer: 'OPEN-73', exclude: 'FULL-91' },
   { name: 'trace_branch', text: 'def pick(total, cutoff):\n    if total < cutoff:\n        return "HARBOR-52"\n    return "PEBBLE-26"\n',
     prompt: '只回答 pick(30, 30) 会返回的字符串。', answer: 'PEBBLE-26', exclude: 'HARBOR-52' }
 ]
@@ -45,18 +53,20 @@ async function main() {
     if (url.endsWith('/chat')) {
       const data = await response.clone().json()
       let action
-      try { action = JSON.parse(data.message?.content).action } catch {}
+      try { action = decodeCall(data.message).action } catch {}
       actions.push(action || 'invalid')
     }
     return response
   }
+  const selected = process.env.ANVIL_BENCH_CASES?.split(',')
   for (const model of models) {
-    for (const c of cases) {
+    for (const c of cases.filter(c => !selected || selected.includes(c.name))) {
       actions = []
       const start = performance.now()
-      let pass = false, detail
+      let pass = false, detail, draftReturned
       try {
-        const r = await generate(model, c.prompt, c.file || 'example.py', c.text, [], AbortSignal.timeout(150000))
+        const r = await generate(model, c.prompt, c.file || 'example.py', c.text, [], AbortSignal.timeout(Number(process.env.ANVIL_BENCH_TIMEOUT_MS || 150000)), c.viewOnly === true)
+        draftReturned = !!r.draft
         assert.equal(r.needsFile, false)
         if ('after' in c) {
           let actual = r.draft?.after
@@ -68,7 +78,7 @@ async function main() {
           if (!pass) detail = r.answer
         }
       } catch (error) { detail = String(error) }
-      console.log(JSON.stringify({ model, test: c.name, pass, calls: actions.length, actions,
+      console.log(JSON.stringify({ model, test: c.name, pass, calls: actions.length, actions, draftReturned,
         seconds: Math.round((performance.now() - start) / 100) / 10, detail }))
       if (!pass) process.exitCode = 1
     }

@@ -80,8 +80,8 @@ const api = {
 
   chatModels: (): Promise<string[]> => ipcRenderer.invoke('chat:models'),
   workSelect: (): Promise<{ file: string; undo: boolean } | null> => ipcRenderer.invoke('work:select'),
-  workSend: (model: string, prompt: string): Promise<{ answer: string; preview: WorkPreview | null }> =>
-    ipcRenderer.invoke('work:send', model, prompt),
+  workSend: (model: string, prompt: string, viewOnly = false): Promise<{ answer: string; preview: WorkPreview | null }> =>
+    ipcRenderer.invoke('work:send', model, prompt, viewOnly),
   workChoice: (id: string, target: number | 'conflicts', choice: WorkChoice): Promise<WorkPreview> =>
     ipcRenderer.invoke('work:choice', id, target, choice),
   workApply: (id: string, open: string[]): Promise<{ preview: WorkPreview | null; moved:number; skipped:number }> =>
@@ -90,9 +90,9 @@ const api = {
   workCanUndo: (): Promise<boolean> => ipcRenderer.invoke('work:canUndo'),
   chatRelease: (): Promise<void> => ipcRenderer.invoke('chat:release'),
   chatSelect: (suggested?: string): Promise<{ file: string; undo: boolean } | null> => ipcRenderer.invoke('chat:select', suggested),
-  chatSend: (model: string, prompt: string): Promise<{
+  chatSend: (model: string, prompt: string, viewOnly = false): Promise<{
     needsFile: boolean; answer: string; tools: string[]; patch: { id: string; line: number; old: string; replacement: string } | null
-  }> => ipcRenderer.invoke('chat:send', model, prompt),
+  }> => ipcRenderer.invoke('chat:send', model, prompt, viewOnly),
   chatApply: (id: string): Promise<{ text: string; undo: boolean }> => ipcRenderer.invoke('chat:apply', id),
   chatUndo: (): Promise<{ text: string; undo: boolean }> => ipcRenderer.invoke('chat:undo'),
   chatDiscard: (): Promise<void> => ipcRenderer.invoke('chat:discard'),

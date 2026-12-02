@@ -16,7 +16,9 @@ app.setPath('userData',profile)
 const archive = path.resolve('dist/win-unpacked/resources/app.asar')
 app.setAppPath(archive)
 let root
+const codeFile=path.join(area,'config.ts')
 dialog.showOpenDialog = async (_window, options) => {
+  if(options.properties.includes('openFile')) return {canceled:false,filePaths:[codeFile]}
   assert.ok(options.properties.includes('openDirectory'))
   return {canceled:false,filePaths:[root]}
 }
@@ -31,7 +33,7 @@ app.whenReady().then(async () => {
       if(await ui(fn)) return
       await new Promise(resolve=>setTimeout(resolve,120))
     }
-    throw Error('UI timeout: '+await ui(()=>document.querySelector('#chat-status').textContent))
+    throw Error('UI timeout: '+fn+' · '+await ui(()=>document.querySelector('#chat-status').textContent))
   }
   const click = id => ui(id=>document.getElementById(id).click(),id)
   const changeChoice = async (selector,value) => {
@@ -51,8 +53,41 @@ app.whenReady().then(async () => {
   const exists = p=>fs.existsSync(path.join(root,p))
   try {
     await wait(()=>document.querySelector('#chat-model')?.options.length)
-    await ui(()=>{
+    const source='export const LIMIT = 12;\r\n'
+    fs.writeFileSync(codeFile,source)
+    await ui(model=>{
       document.querySelector('[data-pane=anvil]').click()
+      const select=document.querySelector('#chat-model')
+      select.value=model
+      select.dispatchEvent(new Event('change'))
+    },models[0])
+    await click('chat-select')
+    await wait(()=>document.querySelector('#chat-file').textContent.includes('config.ts') && !document.querySelector('#chat-select').disabled)
+    await click('chat-view-only')
+    await submit('详细解释这个配置文件的作用和每种可能的用法。')
+    await wait(()=>!document.querySelector('#chat-cancel').hidden)
+    await click('chat-cancel')
+    await wait(()=>!document.querySelector('#chat-select').disabled)
+    assert.match(await ui(()=>document.querySelector('#chat-status').textContent),/取消/)
+    assert.equal(fs.readFileSync(codeFile,'utf8'),source)
+    await submit('读取 LIMIT 的值，允许写入时才把它改成 14。')
+    await wait(()=>!document.querySelector('#chat-select').disabled)
+    assert.equal(await ui(()=>document.querySelector('#chat-status').textContent),'')
+    assert.match(await ui(()=>document.querySelector('#chat-log [data-role=bot] p')?.textContent ?? ''),/12/)
+    assert.equal(await ui(()=>document.querySelector('#chat-preview').hidden),true)
+    assert.equal(fs.readFileSync(codeFile,'utf8'),source)
+    await click('chat-view-only')
+    await submit('将 LIMIT 的初始值改成 14，保留其他内容。')
+    await wait(()=>!document.querySelector('#chat-preview').hidden && !document.querySelector('#chat-apply').disabled)
+    assert.equal(fs.readFileSync(codeFile,'utf8'),source)
+    await click('chat-apply')
+    await wait(()=>!document.querySelector('#chat-undo').disabled)
+    assert.equal(fs.readFileSync(codeFile,'utf8'),source.replace('12','14'))
+    await click('chat-undo')
+    await wait(()=>!document.querySelector('#chat-select').disabled)
+    assert.equal(fs.readFileSync(codeFile,'utf8'),source)
+    console.log('PASS packaged cancel and retry, view-only, code preview, apply and undo: '+models[0])
+    await ui(()=>{
       const mode=document.querySelector('#chat-mode')
       mode.value='work';mode.dispatchEvent(new Event('change'))
     })
@@ -110,6 +145,6 @@ app.whenReady().then(async () => {
       await wait(()=>document.querySelector('#chat-file').textContent==='尚未授权目录' && !document.querySelector('#chat-select').disabled)
       console.log('PASS packaged bulk choices, individual overrides, refreshed preview and batch undo: '+model)
     }
-    app.exit(0)
+    app.quit()
   }catch(error){console.error(error);app.exit(1)}
 })

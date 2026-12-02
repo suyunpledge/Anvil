@@ -90,5 +90,17 @@ test('local model repairs invalid tool requests before producing a reviewable ch
     { action: 'reply', message: '请确认目标行。' })
   assert.equal((await ask('更名', 'sample.py')).draft, undefined)
   assert.match(inputs.at(-1), /候选位置无效/)
+  replies.push({ action: 'replace', old: '1', replacement: '8' }, { action: 'reply', message: '仅查看' })
+  const locked=await generate('test-coder','把 n 改成 8','sample.py',before,[],new AbortController().signal,true)
+  assert.equal(locked.draft,undefined)
+  replies.push({action:'reply',message:'正在回答问题...'}, {action:'reply',message:'1'})
+  const concrete=await generate('test-coder','只回答 n 的值','sample.py',before,[],new AbortController().signal,true)
+  assert.equal(concrete.answer,'1')
+  const scopes='const east = {\r\n  id: 1\r\n};\r\nconst west = {\r\n  id: 1\r\n};'
+  replies.push({action:'replace',old:scopes,replacement:scopes.replaceAll('id: 1','id: 3')},
+    {action:'replace',old:'id: 1',replacement:'id: 3'})
+  const scoped=await generate('test-coder','将 west 的 id 改为 3','a.ts',scopes,[],new AbortController().signal)
+  assert.match(inputs.at(-1),/不同声明/)
+  assert.equal(scoped.draft.after,scopes.replace('west = {\r\n  id: 1','west = {\r\n  id: 3'))
   assert.equal(replies.length, 0)
 })
