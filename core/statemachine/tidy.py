@@ -49,7 +49,7 @@ import re
 import shutil
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from contract import GateIssue, GateResult
 from tools import ToolContext, ToolError
@@ -109,7 +109,8 @@ class TidyOrder:
 # ============================================================
 # scan：确定性扫描（不调模型）
 # ============================================================
-def scan_root(root: str, filters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def scan_root(root: str, filters: Optional[Dict[str, Any]] = None,
+              check_cancel: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
     """扫出根目录下的待整理文件清单。纯程序，不调模型——模型只看结果。"""
     filters = filters or {}
     exts = [e.lower() for e in (filters.get("ext") or [])]
@@ -118,9 +119,14 @@ def scan_root(root: str, filters: Optional[Dict[str, Any]] = None) -> Dict[str, 
     files: List[Dict[str, Any]] = []
     skipped: List[str] = []
     root = os.path.abspath(root)
+    dirs: List[str] = []
     for name in sorted(os.listdir(root)):
+        if check_cancel is not None:
+            check_cancel()
         full = os.path.join(root, name)
         if os.path.isdir(full):
+            if name not in SCAN_SKIP_DIRS:
+                dirs.append(name)
             continue
         ext = os.path.splitext(name)[1].lower()
         if ext in SCAN_SKIP_EXT:
@@ -138,8 +144,6 @@ def scan_root(root: str, filters: Optional[Dict[str, Any]] = None) -> Dict[str, 
             continue
         files.append({"name": name, "ext": ext, "size": st.st_size,
                       "mtime": time.strftime("%Y-%m-%d", time.localtime(st.st_mtime))})
-    dirs = [d for d in sorted(os.listdir(root))
-            if os.path.isdir(os.path.join(root, d)) and d not in SCAN_SKIP_DIRS]
     return {"root": root, "files": files, "existing_dirs": dirs,
             "skipped": skipped, "total": len(files)}
 

@@ -103,6 +103,39 @@ class BackendRuntimeTests(unittest.TestCase):
         records = [json.loads(p.read_text(encoding="utf-8")) for p in (self.root / "logs").glob("*.json")]
         self.assertTrue(any(r["kind"] == "context" and r["node"] == "plan" for r in records))
 
+    def test_cancel_while_tidy_scans_never_enters_auto_apply(self):
+        plan = SimpleNamespace(status="done", plan={"moves": [{"src":"a","dst":"b"}]},
+                               applied={}, gates=[], history=[], runlog_path="", elapsed=0)
+        scanning, release = threading.Event(), threading.Event()
+        def scan(*args):
+            scanning.set()
+            release.wait(8)
+            return {}
+
+        runner = self.runner(kind="tidy", mode="execute", require_confirm=False)
+        with patch("tidy_engine.TidyStateMachine.run", return_value=plan), patch.object(tidy, "scan_root", side_effect=scan), \
+                patch.object(runner, "_confirm_tidy") as apply, ThreadPoolExecutor(1) as pool:
+            runner.start()
+            try:
+                self.assertTrue(scanning.wait(5))
+                self.assertTrue(pool.submit(runner.cancel).result(timeout=2))
+            finally:
+                release.set()
+                runner.join(10)
+            apply.assert_not_called()
+            self.assertEqual(runner.status, "cancelled")
+
+    def test_auto_tidy_reports_stale_plan_as_failed(self):
+        plan = SimpleNamespace(status="done", plan={"moves": [{"src":"a","dst":"b"}]},
+                               applied={}, gates=[], history=[], runlog_path="", elapsed=0)
+        runner = self.runner(kind="tidy", mode="execute", require_confirm=False)
+        with patch("tidy_engine.TidyStateMachine.run", return_value=plan), patch.object(tidy, "scan_root", return_value={}), \
+                patch.object(runner, "_confirm_tidy", return_value={"ok": False, "error": "方案已失效"}):
+            runner.start()
+            runner.join(10)
+        self.assertEqual(runner.status, "failed")
+        self.assertIn("方案已失效", runner.error)
+
     def test_cancel_after_commit_reports_false(self):
         runner = self.runner()
         runner.status = "done"

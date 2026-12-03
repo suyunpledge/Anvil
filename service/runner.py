@@ -498,7 +498,7 @@ class WorkOrderRunner:
         from tidy_engine import TidyStateMachine
         sm = TidyStateMachine(ad, order, runlog_dir=runtime_path("runs"), verbose=False,
                               on_event=lambda m: self.emit("progress", message=m),
-                              semantic=bool(self.opts.semantic), category_hints=hints)
+                              semantic=bool(self.opts.semantic), category_hints=hints, check_cancel=ad._check)
         try:
             res = sm.run()
         except Cancelled:
@@ -519,14 +519,19 @@ class WorkOrderRunner:
             "semantic": getattr(sm, "semantic_notes", {}),
             "moves": plan_moves,
         }
+        needs_apply = res.status == "done" and bool(res.plan.get("moves"))
+        if needs_apply:
+            ad._check()
+            self._tidy_scan = TD.scan_root(os.path.abspath(self.opts.workdir), order.filters, ad._check)
         with self._confirm_lock:
             ad._check()
-            if res.status == "done" and res.plan.get("moves"):
-                self._tidy_scan = TD.scan_root(os.path.abspath(self.opts.workdir), order.filters)
+            if needs_apply:
                 with self._lock:
                     self.status = STATUS_AWAITING_CONFIRM
                 if not self.opts.require_confirm and self.opts.mode == "execute":
-                    self._confirm_tidy()
+                    applied = self._confirm_tidy()
+                    if not applied["ok"] and self.status == STATUS_AWAITING_CONFIRM:
+                        raise RuntimeError(applied["error"])
                 else:
                     self.emit("status", status=STATUS_AWAITING_CONFIRM, needs_confirm=True,
                               moves=len(plan_moves), plan=plan_moves)

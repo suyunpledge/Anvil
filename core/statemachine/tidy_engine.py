@@ -15,7 +15,7 @@ import os
 import sys
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _PROJECT = os.path.dirname(_HERE)
@@ -70,7 +70,9 @@ class TidyStateMachine:
 
     def __init__(self, adapter: Any, order: TidyOrder, runlog_dir: Optional[str] = None,
                  verbose: bool = True, on_event=None, semantic: bool = False,
-                 category_hints: Optional[Dict[str, str]] = None) -> None:
+                 category_hints: Optional[Dict[str, str]] = None,
+                 check_cancel: Optional[Callable[[], None]] = None) -> None:
+        self.check_cancel = check_cancel
         self.ad = adapter
         self.order = order
         self.runlog_dir = runlog_dir or os.path.join(_PROJECT, ".sm-runs")
@@ -165,7 +167,7 @@ class TidyStateMachine:
             return self._finish(TidyResult(STATUS_FAILED, self.order,
                                            error="根目录不存在：%s" % root), t0)
 
-        scan = scan_root(root, self.order.filters)
+        scan = scan_root(root, self.order.filters, self.check_cancel)
         self._step("scan", 0, "scan", True, "扫到 %d 个文件" % scan["total"])
         self._log("扫描：%d 个待整理文件，%d 个跳过" % (scan["total"], len(scan["skipped"])))
         # 语义建议（可选；本地嵌入算，失败则静默跳过）
