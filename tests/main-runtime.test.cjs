@@ -165,6 +165,25 @@ test('SSE reconnects with cursor, parses split CRLF and suppresses duplicates', 
   assert.deepEqual(events.filter(ev => ev.kind === 'progress').map(ev => ev.n), [1, 2])
 })
 
+test('idle stream timeout resumes from the last event without completing the task', async t => {
+  const cursors = [], events = []
+  const f = await fixture(t, (req,res) => {
+    cursors.push(req.headers['last-event-id'])
+    res.writeHead(200, {'Content-Type':'text/event-stream'})
+    if (cursors.length <= 10) {
+      if (cursors.length === 1) res.write('id: 3\ndata: {"kind":"progress"}\n\n')
+      res.end(': heartbeat\n\nevent: timeout\ndata: [DONE]\n\n')
+    }
+    else res.end('id: 4\ndata: {"kind":"done"}\n\nevent: end\ndata: [DONE]\n\n')
+  })
+  const client = new BackendClient(f.location)
+  let sub
+  t.after(() => { sub?.close(); client.close() })
+  await new Promise(resolve => { sub = new WorkOrderSubscription(client,'slow',ev => events.push(ev),resolve,5) })
+  assert.deepEqual(cursors,[undefined,...Array(10).fill('3')])
+  assert.deepEqual(events.map(ev=>ev.kind),['progress','done','stream_end'])
+})
+
 test('terminal HTTP errors do not reconnect', async t => {
   let connections = 0
   const f = await fixture(t, (_req, res) => { connections++; res.writeHead(404); res.end() })

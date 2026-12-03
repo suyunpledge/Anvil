@@ -42,18 +42,29 @@ export class WorkOrderSubscription {
         let buffer = ''
         let lines: string[] = []
         let frameBytes = 0
+        let receivedHeartbeat = false
         const frame = () => {
           const data: string[] = []
           let id: number | null = null
+          let eventType = ''
           for (const line of lines) {
+            if (line === ': heartbeat') receivedHeartbeat = true
             if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
+            if (line.startsWith('event:')) eventType = line.slice(6).trim()
             if (line.startsWith('id:') && /^\d+$/.test(line.slice(3).trim())) id = Number(line.slice(3).trim())
           }
           lines = []
           frameBytes = 0
           if (!data.length) return
           const text = data.join('\n')
-          if (text === '[DONE]') { ended = true; this.finish(); return }
+          if (text === '[DONE]') {
+            if (eventType === 'timeout') {
+              // Healthy idle rotations do not exhaust the budget for broken connections.
+              if (receivedHeartbeat) this.failures = 0
+              lost()
+            } else { ended = true; this.finish() }
+            return
+          }
           let ev: Record<string, unknown>
           try {
             const parsed: unknown = JSON.parse(text)
@@ -74,7 +85,7 @@ export class WorkOrderSubscription {
           frameBytes += Buffer.byteLength(chunk)
           if (frameBytes > 16 * 1024 * 1024) { this.finish('事件帧超过 16 MiB'); return }
           let newline: number
-          while (!this.closed && (newline = buffer.indexOf('\n')) >= 0) {
+          while (!this.closed && !ended && (newline = buffer.indexOf('\n')) >= 0) {
             const line = buffer.slice(0, newline).replace(/\r$/, '')
             buffer = buffer.slice(newline + 1)
             if (!line) frame()
