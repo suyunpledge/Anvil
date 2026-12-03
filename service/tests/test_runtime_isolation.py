@@ -18,6 +18,19 @@ from service.runner import RegistryBusy, RunnerOpts, RunnerRegistry, WorkOrderRu
 
 
 class EventNotificationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_replay_tail_and_gap_are_ordered_and_isolated(self):
+        events = EventBuffer(capacity=3)
+        for i in range(5):
+            events.put({"payload": [i]})
+        tail, gap = events.read_after(3)
+        self.assertFalse(gap)
+        self.assertEqual([ev["seq"] for ev in tail], [4, 5])
+        tail[0]["payload"].clear()
+        replay, gap = events.read_after(0)
+        self.assertTrue(gap)
+        self.assertEqual([ev["payload"] for ev in replay], [[2], [3], [4]])
+        self.assertEqual(events.read_after(5), ([], False))
+
     async def test_worker_thread_wakes_every_subscriber(self):
         events = EventBuffer()
         pending = [asyncio.create_task(events.wait_after(0, 2)) for _ in range(20)]

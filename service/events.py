@@ -75,9 +75,17 @@ class EventBuffer:
         with self._condition:
             oldest = self._items[0]["seq"] if self._items else self._sequence + 1
             gap = cursor < oldest - 1 or cursor > self._sequence
-            if gap:
-                cursor = oldest - 1
-            return copy.deepcopy([e for e in self._items if e["seq"] > cursor]), gap
+            if gap or cursor < oldest:
+                batch = list(self._items)
+            else:
+                batch = []
+                for event in reversed(self._items):
+                    if event["seq"] <= cursor:
+                        break
+                    batch.append(event)
+                batch.reverse()
+        # Stored events are private immutable snapshots. Copy for the consumer outside the producer lock.
+        return copy.deepcopy(batch), gap
 
     def get(self, timeout=0):
         # 兼容旧的单消费者接口；SSE 使用 read_after，互不抢事件。
