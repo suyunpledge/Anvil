@@ -80,6 +80,7 @@ export function initAnvilPanel(): void {
   const mode = $('chat-mode') as HTMLSelectElement
   let work = false
   let moveCount = 0
+  let loadingModels = false
   function controls(): void {
     mode.disabled = busy || Boolean(patch)
     for (const b of pane.querySelectorAll<HTMLButtonElement>('.mode-btn')) {
@@ -107,8 +108,9 @@ export function initAnvilPanel(): void {
     button('chat-release').hidden = !file
     button('chat-release').disabled = busy
     viewOnly.disabled = busy || Boolean(patch)
-    select.disabled = busy
-    for (const id of ['chat-refresh','chat-apply','chat-discard']) button(id).disabled = busy
+    select.disabled = busy || loadingModels
+    button('chat-refresh').disabled = busy || loadingModels
+    for (const id of ['chat-apply','chat-discard']) button(id).disabled = busy
     button('chat-send').disabled = busy || (!work && !select.value) || Boolean(patch)
     button('chat-undo').disabled = busy || !undo || Boolean(patch)
     button('chat-cancel').hidden = !generating
@@ -244,14 +246,21 @@ export function initAnvilPanel(): void {
       box.append(item)
     }
   }
-  const loadModels = () => run('正在连接本地 Ollama…', async () => {
+  async function loadModels(): Promise<void> {
+    if (loadingModels) return
+    loadingModels = true
+    controls()
+    $('st-anvil').textContent = 'AI：正在连接本地 Ollama…'
     try { await refresh() } catch (error) {
       select.replaceChildren()
       $('st-anvil').textContent = 'AI：模型未就绪'
       $('anvil-dot').className = 'anvil-dot off'
-      throw new Error('请检查本机 Ollama 服务和模型，然后点「刷新模型」。' + String(error))
+      showFeedback('请检查本机 Ollama 服务和模型，然后点「刷新模型」。' + String(error))
+    } finally {
+      loadingModels = false
+      controls()
     }
-  })
+  }
   $('chat-refresh').onclick = () => void loadModels()
   async function chooseFile(): Promise<boolean> {
     const target = work ? await window.ide.workSelect() : await window.ide.chatSelect(activeTab()?.path)
@@ -292,19 +301,20 @@ export function initAnvilPanel(): void {
     event.preventDefault()
     const prompt = input.value.trim()
     if (!prompt || button('chat-send').disabled) return
+    const model = select.value
     generating = true
     void run(work ? '正在处理整理请求…' : '本地模型处理中…', async () => {
       if (work) {
         if (!file && !await chooseFile()) return
         say('你', prompt)
-        const result = await window.ide.workSend(select.value, prompt, viewOnly.checked)
+        const result = await window.ide.workSend(model, prompt, viewOnly.checked)
         say('助手', result.answer)
         showWorkPreview(result.preview)
         if (input.value.trim() === prompt) { input.value = ''; autoGrow() }
         return
       }
       say('你', prompt)
-      let result = await window.ide.chatSend(select.value, prompt, viewOnly.checked)
+      let result = await window.ide.chatSend(model, prompt, viewOnly.checked)
       if (result.needsFile) {
         generating = false
         controls()
@@ -317,7 +327,7 @@ export function initAnvilPanel(): void {
         generating = true
         controls()
         $('chat-status').textContent = '正在读取授权文件并处理请求…'
-        result = await window.ide.chatSend(select.value, prompt, viewOnly.checked)
+        result = await window.ide.chatSend(model, prompt, viewOnly.checked)
       }
       if (input.value.trim() === prompt) { input.value = ''; autoGrow() }
       say('助手', result.answer)
@@ -386,6 +396,7 @@ export function initAnvilPanel(): void {
     $('sidebar').classList.toggle('show-chat', name === 'anvil')
     renderSideTabs()
     bus.emit('pane:shown', name)
+    if (name === 'anvil' && !select.options.length) void loadModels()
   }
   bus.on('pane:show', (name) => showPane(typeof name === 'string' ? name : 'files'))
   function renderSideTabs(): void {
@@ -431,5 +442,4 @@ export function initAnvilPanel(): void {
 
   renderIntro()
   controls()
-  void loadModels()
 }

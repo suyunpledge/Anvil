@@ -5,6 +5,29 @@ const path = require('node:path')
 const os = require('node:os')
 const esbuild = require('esbuild')
 
+test('concurrent catalog users share discovery; cancellation is per caller',async t=>{
+  require('tsx/cjs')
+  const {models,modelEndpoint}=require('../src/main/local-chat.ts')
+  let count=0, finish
+  t.mock.method(globalThis,'fetch',async()=>{
+    count++
+    return new Promise(resolve=>{finish=()=>resolve(Response.json({models:[{name:'local'}]}))})
+  })
+  const ctrl=new AbortController()
+  const canceled=modelEndpoint('local',ctrl.signal)
+  const waiting=Array.from({length:9},()=>models())
+  ctrl.abort()
+  await assert.rejects(canceled,{name:'AbortError'})
+  finish()
+  const lists=await Promise.all(waiting)
+  assert.equal(count,1)
+  assert.deepEqual(lists[0],['local'])
+  const refresh=models()
+  finish()
+  await refresh
+  assert.equal(count,2)
+})
+
 test('AI edits require an exact base and undo survives a new host', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'anvil-chat-test-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))

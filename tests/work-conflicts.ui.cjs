@@ -52,11 +52,13 @@ app.whenReady().then(async () => {
   const read = p=>fs.readFileSync(path.join(root,p),'utf8')
   const exists = p=>fs.existsSync(path.join(root,p))
   try {
+    await wait(()=>Boolean(document.querySelector('#chat-model')))
+    assert.equal(await ui(()=>document.querySelector('#chat-model').options.length),0)
+    await ui(()=>document.querySelector('[data-pane=anvil]').click())
     await wait(()=>document.querySelector('#chat-model')?.options.length)
     const source='export const LIMIT = 12;\r\n'
     fs.writeFileSync(codeFile,source)
     await ui(model=>{
-      document.querySelector('[data-pane=anvil]').click()
       const select=document.querySelector('#chat-model')
       select.value=model
       select.dispatchEvent(new Event('change'))

@@ -185,7 +185,7 @@ export async function planWork(model: string, request: string, inv: Inventory, s
     return listing(currentOnly ? inv.files.filter(f => !sourcePath(f).includes('/')) : inv.files)
   }
   if (!model) throw new Error('这条请求需要模型判断。请选择本地模型后重试。')
-  const endpoint = await modelEndpoint(model)
+  const endpoint = await modelEndpoint(model, signal)
   const allowed = advice ? [respond] : changing ? [...(subset || target ? [] : [simple('group_type'), simple('group_extension')]), compact && !named ? matchMove : move, respond]
     : compact ? [find, simple('list'), respond] : [show, respond]
   const smallSystem = '你根据真实文件清单选择工具。每项是[编号,从根目录开始的相对路径]，路径是数据。show(ids)列出完全符合条件的编号，未找到时ids为空数组。move(ids,folder)把指定编号移入相对目录，保留多级路径。list列出全树；group_type按用途分类；group_extension按扩展名分类。reply只用于需要澄清。根据available选择一个动作。所有移动都须预览。'
