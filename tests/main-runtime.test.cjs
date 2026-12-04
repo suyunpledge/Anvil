@@ -172,7 +172,8 @@ test('idle stream timeout resumes from the last event without completing the tas
     res.writeHead(200, {'Content-Type':'text/event-stream'})
     if (cursors.length <= 10) {
       if (cursors.length === 1) res.write('id: 3\ndata: {"kind":"progress"}\n\n')
-      res.end(': heartbeat\n\nevent: timeout\ndata: [DONE]\n\n')
+      if (cursors.length < 10) res.end(': heartbeat\n\nid: 4\ndata: {"kind":')
+      else res.end(': heartbeat\n\nevent: timeout\ndata: [DONE]\n\n')
     }
     else res.end('id: 4\ndata: {"kind":"done"}\n\nevent: end\ndata: [DONE]\n\n')
   })

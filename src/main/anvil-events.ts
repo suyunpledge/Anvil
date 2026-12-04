@@ -42,13 +42,13 @@ export class WorkOrderSubscription {
         let buffer = ''
         let lines: string[] = []
         let frameBytes = 0
-        let receivedHeartbeat = false
+
         const frame = () => {
           const data: string[] = []
           let id: number | null = null
           let eventType = ''
           for (const line of lines) {
-            if (line === ': heartbeat') receivedHeartbeat = true
+            if (line === ': heartbeat') this.failures = 0
             if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
             if (line.startsWith('event:')) eventType = line.slice(6).trim()
             if (line.startsWith('id:') && /^\d+$/.test(line.slice(3).trim())) id = Number(line.slice(3).trim())
@@ -58,11 +58,8 @@ export class WorkOrderSubscription {
           if (!data.length) return
           const text = data.join('\n')
           if (text === '[DONE]') {
-            if (eventType === 'timeout') {
-              // Healthy idle rotations do not exhaust the budget for broken connections.
-              if (receivedHeartbeat) this.failures = 0
-              lost()
-            } else { ended = true; this.finish() }
+            if (eventType === 'timeout') lost()
+            else { ended = true; this.finish() }
             return
           }
           let ev: Record<string, unknown>
@@ -81,15 +78,19 @@ export class WorkOrderSubscription {
         }
         res.on('data', (chunk: string) => {
           if (this.closed || ended) return
-          buffer += chunk
-          frameBytes += Buffer.byteLength(chunk)
-          if (frameBytes > 16 * 1024 * 1024) { this.finish('事件帧超过 16 MiB'); return }
-          let newline: number
-          while (!this.closed && !ended && (newline = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, newline).replace(/\r$/, '')
-            buffer = buffer.slice(newline + 1)
+          let start = 0
+          while (!this.closed && !ended && start < chunk.length) {
+            const newline = chunk.indexOf('\n', start)
+            const part = chunk.slice(start, newline < 0 ? chunk.length : newline)
+            frameBytes += Buffer.byteLength(part) + Number(newline >= 0)
+            if (frameBytes > 16 * 1024 * 1024) { this.finish('事件帧超过 16 MiB'); return }
+            buffer += part
+            if (newline < 0) break
+            const line = buffer.replace(/\r$/, '')
+            buffer = ''
             if (!line) frame()
             else lines.push(line)
+            start = newline + 1
           }
         })
         res.on('error', lost)
