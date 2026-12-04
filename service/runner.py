@@ -276,7 +276,7 @@ class WorkOrderRunner:
         停在 needs_input，用户点丢弃却看不到任何变化（2026-09-30 实测暴露）。
         """
         with self._confirm_lock, self._lock:
-            if self.status == STATUS_CANCELLED:
+            if self.status in (STATUS_CANCELLED, "cancelling"):
                 return True
             if self.status in (STATUS_DONE, STATUS_FAILED, "security_abort"):
                 return False
@@ -285,7 +285,8 @@ class WorkOrderRunner:
                 self.status = STATUS_CANCELLED
                 self.emit("status", status=STATUS_CANCELLED, reason="用户放弃")
             else:
-                self.emit("status", status="cancelling")
+                self.status = "cancelling"
+                self.emit("status", status=self.status)
             return True
 
     def join(self, timeout: Optional[float] = None) -> None:
@@ -316,8 +317,11 @@ class WorkOrderRunner:
 
     def _run_scoped(self) -> None:
         try:
-            if self._cancel.is_set():
-                raise Cancelled("已被取消")
+            with self._lock:
+                if self._cancel.is_set():
+                    raise Cancelled("已被取消")
+                self.status = STATUS_RUNNING
+                self.emit("status", status=STATUS_RUNNING, wo_kind=self.opts.kind)
             if self.opts.kind == "tidy":
                 self._run_tidy()
             else:
@@ -328,6 +332,10 @@ class WorkOrderRunner:
             self.emit("status", status=STATUS_CANCELLED, reason="cancelled")
         except Exception as e:                       # 兜底：任何异常都不许让服务静默
             with self._lock:
+                if self.status == "cancelling":
+                    self.status = STATUS_CANCELLED
+                    self.emit("status", status=STATUS_CANCELLED, reason="cancelled")
+                    return
                 self.status = STATUS_FAILED
                 self.error = "%s: %s" % (type(e).__name__, e)
             self.emit("error", message=self.error)
@@ -335,9 +343,6 @@ class WorkOrderRunner:
 
     # ---- code 链 ----
     def _run_code(self) -> None:
-        with self._lock:
-            self.status = STATUS_RUNNING
-        self.emit("status", status=STATUS_RUNNING, wo_kind="code")
         base = self.adapter if self.adapter is not None else build_adapter(self.opts)
         self.adapter = base
         ad = CancellableAdapter(base, self._cancel)
@@ -473,9 +478,6 @@ class WorkOrderRunner:
 
     # ---- tidy 链 ----
     def _run_tidy(self) -> None:
-        with self._lock:
-            self.status = STATUS_RUNNING
-        self.emit("status", status=STATUS_RUNNING, wo_kind="tidy")
         base = self.adapter if self.adapter is not None else build_adapter(self.opts)
         self.adapter = base
         ad = CancellableAdapter(base, self._cancel)

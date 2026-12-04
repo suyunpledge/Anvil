@@ -380,6 +380,21 @@ class ToolAndGateTest(_Base):
         execute(ctx, "apply_patch", {"path": "calc.py", "old_string": OLD_AVG, "new_string": ""})
         self.assertEqual(self.read(), before.replace(OLD_AVG, ""))
 
+    def test_mixed_endings_survive_sequential_text_and_line_patches(self) -> None:
+        from pathlib import Path
+        from tools import content_version
+        file = Path(self.workdir, "calc.py")
+        file.write_bytes(b"a\r\nb\nc\rd")
+        initial = content_version(str(file))
+        first = execute(self.ctx(), "apply_patch", {"path": "calc.py", "old_string": "b",
+                        "new_string": "B\r\nextra", "expected_version": initial})
+        self.assertEqual(file.read_bytes(), b"a\r\nB\nextra\nc\rd")
+        self.assertEqual(first["version_before"], initial)
+        second = execute(self.ctx(), "apply_patch", {"path": "calc.py", "start_line": 5,
+                         "end_line": 5, "new_code": "", "expected_version": first["version"]})
+        self.assertEqual(file.read_bytes(), b"a\r\nB\nextra\nc")
+        self.assertEqual(second["version"], content_version(str(file)))
+
     def test_apply_patch_forms_and_errors(self) -> None:
         ctx = self.ctx()
         # 行区间形态

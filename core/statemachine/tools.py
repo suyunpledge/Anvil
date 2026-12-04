@@ -404,9 +404,10 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
     p = ctx.resolve(path or ctx.target, for_write=True)
     # ★ 乐观并发（借自 chat-ollama）：先比版本，再动手。
     assert_expected_version(p, expected_version)
-    with open(p, "r", encoding="utf-8") as f:
-        before = f.read()
-    version_before = "sha256:" + hashlib.sha256(before.encode("utf-8")).hexdigest()
+    with open(p, "r", encoding="utf-8", newline="") as f:
+        original = f.read()
+    before = original.replace("\r\n", "\n").replace("\r", "\n")
+    version_before = "sha256:" + hashlib.sha256(original.encode("utf-8")).hexdigest()
     src_lines = before.split("\n")
     trailing_nl = before.endswith("\n")
     body = src_lines[:-1] if trailing_nl else src_lines
@@ -414,11 +415,15 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
     if old_string:
         if not isinstance(old_string, str) or not isinstance(new_string, str):
             raise PatchError("文本替换需要字符串 old_string 和 new_string；删除片段时请显式传入空字符串")
+        old_string = old_string.replace("\r\n", "\n").replace("\r", "\n")
+        new_string = new_string.replace("\r\n", "\n").replace("\r", "\n")
         cnt = before.count(old_string)
         if cnt == 0:
             raise PatchError("old_string 在 %s 中找不到（必须与原文逐字一致，含缩进与空行）" % path)
         if cnt > 1:
             raise PatchError("old_string 在 %s 中匹配 %d 处，请给出更长的上下文使其唯一" % (path, cnt))
+        first_line = before.count("\n", 0, before.index(old_string))
+        removed_breaks = old_string.count("\n")
         after = before.replace(old_string, new_string, 1)
         mode = "replace_text"
     elif start_line and end_line and new_code is not None:
@@ -426,7 +431,9 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
         if s < 1 or e < s or s > len(body):
             raise PatchError("行号越界：文件共 %d 行，收到 start_line=%s end_line=%s" % (len(body), start_line, end_line))
         e = min(e, len(body))
-        new_lines = new_code.split("\n")
+        first_line = s - 1
+        removed_breaks = min(e, before.count("\n")) - first_line
+        new_lines = new_code.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         if new_lines and new_lines[-1] == "":
             new_lines = new_lines[:-1]
         body2 = body[:s - 1] + new_lines + body[e:]
@@ -438,9 +445,24 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
     if after == before:
         raise PatchError("补丁没有产生任何改动")
 
+    # Keep untouched line endings, including mixed files. Inserted lines inherit the local style.
+    written = after
+    if "\r" in original:
+        endings = re.findall(r"\r\n|\r|\n", original)
+        added = after.count("\n") - len(endings) + removed_breaks
+        if added < 0:  # Deleting the final unterminated line also removes its preceding separator.
+            first_line += added
+            removed_breaks -= added
+            added = 0
+        style = endings[min(first_line, len(endings) - 1)]
+        retained = endings[first_line:first_line + min(added, removed_breaks)]
+        endings[first_line:first_line + removed_breaks] = retained + [style] * (added - len(retained))
+        separators = iter(endings)
+        written = re.sub("\n", lambda _: next(separators), after)
+
     tmp = p + ".sm_tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(after)
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(written)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, p)
@@ -450,7 +472,7 @@ def apply_patch(ctx: ToolContext, path: str = "", old_string: Optional[str] = No
     return {"path": path, "mode": mode, "diff": diff, "added": st["added"], "removed": st["removed"],
             "lines_before": len(body), "lines_after": len(_split_keep_trailing(after)),
             "version_before": version_before,
-            "version": "sha256:" + hashlib.sha256(after.encode("utf-8")).hexdigest()}
+            "version": "sha256:" + hashlib.sha256(written.encode("utf-8")).hexdigest()}
 
 
 def write_file(ctx: ToolContext, path: str = "", content: str = "",
