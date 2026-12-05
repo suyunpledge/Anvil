@@ -183,7 +183,7 @@ class CheckGateTest(_Base):
 
     def test_dst_exists_rejected(self) -> None:
         os.makedirs(os.path.join(self.root, "文档"), exist_ok=True)
-        with open(os.path.join(self.root, "文档", "报告.pdf"), "w") as f:
+        with open(os.path.join(self.root, "文档", "报告.pdf"), "w", encoding="utf-8") as f:
             f.write("已存在")
         g = check_plan(self.root, normalize_plan(GOOD_PLAN), self.order())
         self.assertIn("dst_exists", {i.type for i in g.issues})
