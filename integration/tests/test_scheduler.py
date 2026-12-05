@@ -105,14 +105,16 @@ class SchedulerTests(unittest.TestCase):
         with patch("integration.models.scheduler", return_value=scheduler), \
                 patch("gateway.app.post_ollama", return_value=(200, {"message": {"content": "ok"}})) as post, \
                 patch("gateway.app.audit"), patch("integration.models.record") as record, \
+                patch("integration.scheduler.time") as clock, \
                 ThreadPoolExecutor(max_workers=1) as pool:
+            clock.monotonic.return_value = 10.0
             with scheduler.slot(2):
                 future = pool.submit(invoke, "/api/chat", {"model": "test"}, 1)
                 self.wait_for(lambda: scheduler.snapshot()["waiting"] == 1)
-                time.sleep(0.03)
+                clock.monotonic.return_value = 10.25
             self.assertEqual(future.result(2)["message"]["content"], "ok")
-            self.assertLess(post.call_args.kwargs["timeout"], 0.98)
-            self.assertGreater(record.call_args.kwargs["queue_sec"], 0.02)
+            self.assertEqual(post.call_args.kwargs["timeout"], 0.75)
+            self.assertEqual(record.call_args.kwargs["queue_sec"], 0.25)
 
     def test_runner_shutdown_cancels_queued_inference(self):
         from integration.models import invoke
