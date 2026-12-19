@@ -102,11 +102,19 @@ function scheduleMeteor(): void {
   }, 9000 + Math.random() * 11000)
 }
 
-export function setSky(on: boolean): void {
+const THEME_CHROME: Record<string, string> = {
+  midnight: '#151922',
+  obsidian: '#0d0f14',
+  nord: '#151b25',
+  amber: '#141110'
+}
+
+export function setSky(on: boolean, theme = 'midnight'): void {
   if (on) build()
   document.body.classList.toggle('aurora', on)
-  // 右上角系统窗口按钮的底色（与 ui.css 里两种标题栏颜色对应）
-  try { window.ide.setTitleBarColor?.(on ? '#080c1e' : '#151922') } catch { /* 浏览器预览没有这个接口 */ }
+  // 右上角系统窗口按钮的底色（与 ui.css 里各主题标题栏颜色对应）
+  const color = on ? '#080c1e' : (THEME_CHROME[theme] ?? '#151922')
+  try { window.ide.setTitleBarColor?.(color) } catch { /* 浏览器预览没有这个接口 */ }
   if (on) scheduleMeteor()
   else clearTimeout(meteorTimer)
 }

@@ -11,15 +11,13 @@ export interface Settings {
   anvilPort: number
 }
 
-const DEFAULT_ANVIL_REPO = 'C:\\Users\\匡溯昀\\Desktop\\本地工作流\\Anvil'
-
 function defaults(): Settings {
   return {
     recentFolders: [],
     recentFiles: [],
     lastFolder: null,
     lastFile: null,
-    anvilRepo: process.env.ANVIL_REPO || DEFAULT_ANVIL_REPO,
+    anvilRepo: process.env.ANVIL_REPO || path.join(app.getPath('desktop'), '本地工作流', 'Anvil'),
     anvilPort: 8099
   }
 }

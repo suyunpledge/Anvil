@@ -233,6 +233,7 @@ export function initDebugger(): {
     }
   })
   window.addEventListener('keydown', (event) => {
+    if (!$('work-surface').hidden) return
     if (event.defaultPrevented || isChordKey(event) || event.isComposing || (event.ctrlKey && event.key !== 'F10') || event.metaKey ||
       event.altKey || document.querySelector('dialog[open]')) return
     if (event.key === 'F9' && !event.shiftKey && canMark()) {

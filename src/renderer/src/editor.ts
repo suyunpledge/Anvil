@@ -80,6 +80,78 @@ const THEME_COLORS: Record<string, string> = {
     'minimap.background': '#151922'
 }
 monaco.editor.defineTheme('anvil-dark', { base: 'vs-dark', inherit: true, rules: THEME_RULES, colors: THEME_COLORS })
+monaco.editor.defineTheme('anvil-obsidian', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [
+    ...THEME_RULES,
+    { token: 'keyword', foreground: 'd2a8ff' },
+    { token: 'string', foreground: 'a5d6a7' },
+    { token: 'number', foreground: 'ffab70' },
+    { token: 'type', foreground: 'ffd580' }
+  ],
+  colors: {
+    ...THEME_COLORS,
+    'editor.background': '#111318',
+    'editorGutter.background': '#111318',
+    'minimap.background': '#0d0f14',
+    'editor.selectionBackground': '#569cd640',
+    'editorWidget.background': '#161920',
+    'editorSuggestWidget.background': '#161920',
+    'editorHoverWidget.background': '#161920'
+  }
+})
+monaco.editor.defineTheme('anvil-nord', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [
+    { token: 'comment', foreground: '6f809c', fontStyle: 'italic' },
+    { token: 'keyword', foreground: '81a1c1' },
+    { token: 'string', foreground: 'a3be8c' },
+    { token: 'number', foreground: 'b48ead' },
+    { token: 'type', foreground: '8fbcbb' },
+    { token: 'type.identifier', foreground: '8fbcbb' },
+    { token: 'delimiter', foreground: '8898b0' },
+    { token: 'operator', foreground: '88c0d0' },
+    { token: 'predefined', foreground: '5e81ac' },
+    { token: 'tag', foreground: '81a1c1' },
+    { token: 'attribute.name', foreground: '8fbcbb' },
+    { token: 'regexp', foreground: 'ebcb8b' }
+  ],
+  colors: {
+    ...THEME_COLORS,
+    'editor.background': '#1b222d',
+    'editorGutter.background': '#1b222d',
+    'minimap.background': '#161c26',
+    'editor.selectionBackground': '#88c0d038',
+    'editorCursor.foreground': '#88c0d0',
+    'editorWidget.background': '#202836',
+    'editorSuggestWidget.background': '#202836',
+    'editorHoverWidget.background': '#202836'
+  }
+})
+monaco.editor.defineTheme('anvil-amber', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [
+    ...THEME_RULES,
+    { token: 'keyword', foreground: 'f0a060' },
+    { token: 'string', foreground: 'c3e88d' },
+    { token: 'number', foreground: 'ff8a80' },
+    { token: 'type', foreground: 'ffd57e' }
+  ],
+  colors: {
+    ...THEME_COLORS,
+    'editor.background': '#191614',
+    'editorGutter.background': '#191614',
+    'minimap.background': '#141210',
+    'editor.selectionBackground': '#ff9b4538',
+    'editorCursor.foreground': '#ffad62',
+    'editorWidget.background': '#211d1a',
+    'editorSuggestWidget.background': '#211d1a',
+    'editorHoverWidget.background': '#211d1a'
+  }
+})
 // 星空极光主题：编辑区半透明，透出背后的极光；浮层（补全、悬停、粘性滚动）保持不透明，保证可读
 monaco.editor.defineTheme('anvil-aurora', {
   base: 'vs-dark',
@@ -340,7 +412,8 @@ function tabMenu(t: Tab, x: number, y: number): void {
     '-',
     { label: '复制路径', icon: 'copy', run: () => copyText(t.path) },
     { label: '复制相对路径', enabled: () => Boolean(state.folder && isUnder(t.path, state.folder)), run: () => copyText(relativePath(t.path)) },
-    { label: '在资源管理器中显示', icon: 'files', run: () => { activate(t); bus.emit('pane:show', 'files') } }
+    { label: '在资源管理器中显示', icon: 'files', run: () => { activate(t); bus.emit('pane:show', 'files') } },
+    { label: '在系统文件夹中打开', icon: 'externalLink', run: () => { void window.ide.revealInFolder(t.path) } }
   ], { x, y }, { onError: (e) => showFeedback(String(e)) })
 }
 
@@ -420,7 +493,9 @@ export function initCursorStatus(): void {
   editor.onDidChangeCursorSelection((e) => {
     const p = e.selection.getPosition()
     const selected = e.selection.isEmpty() ? 0 : editor.getModel()?.getValueLengthInRange(e.selection) ?? 0
-    const extra = e.secondarySelections.length ? `（${e.secondarySelections.length + 1} 处光标）` : selected ? `（已选 ${selected}）` : ''
+    const lines = e.selection.isEmpty() ? 0 : e.selection.endLineNumber - e.selection.startLineNumber + 1
+    const selText = selected ? (lines > 1 ? `（已选 ${selected} 字符，${lines} 行）` : `（已选 ${selected}）`) : ''
+    const extra = e.secondarySelections.length ? `（${e.secondarySelections.length + 1} 处光标）` : selText
     $('st-cursor').textContent = `行 ${p.lineNumber}，列 ${p.column}${extra}`
   })
 }

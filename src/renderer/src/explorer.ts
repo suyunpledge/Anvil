@@ -180,6 +180,7 @@ function itemMenu(e: FsEntry): MenuItem[] {
     '-',
     { label: '复制路径', icon: 'copy', run: () => copyText(e.path) },
     { label: '复制相对路径', run: () => copyText(relativePath(e.path)) },
+    { label: '在系统文件夹中打开', icon: 'externalLink', run: () => { void window.ide.revealInFolder(e.path) } },
     ...(e.isDir ? [{ label: '在项目中搜索', icon: 'search', run: () => bus.emit('pane:show', 'search') }] : [])
   ]
 }
@@ -192,7 +193,8 @@ function rootMenu(): MenuItem[] {
     { label: '刷新', icon: 'refresh', enabled: () => Boolean(state.folder), run: () => refreshTree() },
     { label: '全部折叠', icon: 'collapse', enabled: () => expanded.size > 0, run: () => collapseAll() },
     '-',
-    { label: '复制文件夹路径', icon: 'copy', enabled: () => Boolean(state.folder), run: () => copyText(state.folder ?? '') }
+    { label: '复制文件夹路径', icon: 'copy', enabled: () => Boolean(state.folder), run: () => copyText(state.folder ?? '') },
+    { label: '在系统文件夹中打开', icon: 'externalLink', enabled: () => Boolean(state.folder), run: () => { void window.ide.revealInFolder(state.folder ?? '') } }
   ]
 }
 

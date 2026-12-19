@@ -80,9 +80,14 @@ export async function initRun(): Promise<void> {
     dialog.showModal()
   })
   $('verify-cancel').onclick = () => dialog.close()
-  dialog.addEventListener('close', () => {
-    if (dialog.returnValue !== 'run' || !selected || activeTab() !== selected) return
+  // Submit synchronously: a queued dialog close can otherwise expose a previous verdict
+  // or read input from a dialog that has already been reopened.
+  dialog.querySelector('form')!.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!dialog.open) return
     const sample = { input: sampleInput.value, expected: expected.value }
+    dialog.close('run')
+    if (!selected || activeTab() !== selected || startingRun || runSid !== null) return
     samples.set(selected.model, sample)
     void launch(sample)
   })
@@ -193,8 +198,8 @@ export async function initRun(): Promise<void> {
   })
   window.ide.onRunNoCompiler(({ need }) => {
     const hint: Record<string, string> = {
-      gcc: '没有找到 C 编译器。请先安装 MinGW-w64（或在设置中确认 gcc 所在目录已加入 PATH）。',
-      'g++': '没有找到 C++ 编译器。请先安装 MinGW-w64。',
+      gcc: 'C 编译器不可用。请检查安装目录中的工具链或本机 GCC。',
+      'g++': 'C++ 编译器不可用。请检查安装目录中的工具链或本机 G++。',
       python: '没有找到可用的 Python（含项目 .venv）。请安装 Python 3 或修复项目虚拟环境后重试。',
       node: '没有找到 Node.js。',
       typescript: '需要 Node.js 和 IDE 配套的 tsx。',

@@ -1,0 +1,74 @@
+/* Work is a separate surface; the IDE remains mounted behind it. */
+#app.work-mode > :is(#toolbar,#main,#console-wrap,#statusbar),
+#app.work-mode #menubar, #app.work-mode .title-path { display:none }
+#work-back { -webkit-app-region:no-drag; margin-left:5px; background:transparent; border-color:transparent; }
+#work-surface {
+  --work-page:#161a22; --work-paper:#1b2029; --work-line:#323846; --work-ink:#e9e9e6;
+  flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) clamp(275px,26vw,365px);
+  background:var(--work-page); color:var(--work-ink); position:relative;
+}
+.work-dialogue,#work-browser { min-height:0; min-width:0; display:flex; flex-direction:column }
+.work-dialogue { background:radial-gradient(ellipse at 42% 39%, rgba(255,170,90,.035),transparent 55%),var(--work-page) }
+#work-browser { background:var(--work-paper); border-left:1px solid var(--work-line) }
+.work-head { min-height:66px; padding:10px clamp(16px,2.6vw,40px); display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--work-line) }
+.work-head h1,.work-head h2,.work-file-heading h3 { display:flex; align-items:center; gap:10px; font-weight:600; font-size:15px; white-space:nowrap }
+.work-head h1 svg,.work-head h2 svg { color:var(--ember) }
+#work-model-slot { margin-left:auto; min-width:0 }
+#work-surface .chat-config { align-items:center }
+#work-surface .chat-config label { display:flex; align-items:center; gap:8px; white-space:nowrap }
+#work-surface .chat-config select { max-width:clamp(125px,19vw,255px); background:var(--work-paper); border-color:var(--work-line); color:var(--text) }
+#work-surface .work-stream { min-height:0; flex:1; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:22px clamp(16px,4vw,64px) 10px; scrollbar-gutter:stable both-edges }
+#work-stream > *,#work-compose > * { width:100%; max-width:780px; flex:none }
+#work-stream #chat-intro { margin:auto; text-align:center; align-items:center; background:transparent; border:0; padding:26px 0; gap:12px }
+.work-mark { width:54px; height:54px; display:grid; place-items:center; border:1px solid #704f36; border-radius:16px; background:linear-gradient(150deg,#483426,#2b2827); color:#ffc48d; margin-bottom:7px }
+.work-mark svg { width:27px; height:27px }
+#work-stream h2 { font-size:clamp(24px,2.5vw,38px); font-weight:620; letter-spacing:-.04em }
+#work-stream .intro-desc { font-size:14px; color:var(--text2) }
+.work-prompts { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:7px }
+.work-prompt { display:inline-flex; align-items:center; gap:8px; padding:8px 13px; cursor:pointer; border-radius:9px; border:1px solid var(--work-line); background:var(--work-paper); color:var(--text2) }
+.work-prompt svg { width:14px; color:#eeb783 }
+.work-prompt:hover,.work-file-entry:hover { background:var(--panel2); color:var(--text) }
+#work-stream #chat-log { overflow:visible; min-height:0; padding:0; gap:15px; }
+#work-stream .chat-message { padding:10px 14px; font-size:14px; max-width:90% }
+#work-stream .chat-message[data-role=bot] { align-self:flex-start; background:transparent; border:0; padding-left:0 }
+#work-stream .chat-message[data-role=bot] strong { color:#ffbe88 }
+#work-stream .chat-message[data-role=you] { background:#302c2a; border-color:#504139 }
+#work-stream .chat-message[data-role=you] strong { color:var(--text2) }
+#work-stream #chat-preview { margin-top:15px; padding:15px; max-height:none; overflow:visible; border-color:#785438 }
+#work-compose { display:flex; flex-direction:column; align-items:center; padding:10px clamp(16px,4vw,64px) 24px; gap:8px }
+#work-compose #chat-form { background:#242931; border:1px solid #454c58; border-radius:14px; padding:12px 14px; box-shadow:0 5px 24px #0002 }
+#work-compose #chat-form:focus-within { border-color:#b6855e }
+#work-compose textarea { border:0; outline:0; width:100%; min-height:42px; max-height:150px; resize:none; padding:2px; font:inherit; font-size:14px; line-height:1.55; color:var(--text); background:transparent }
+#work-compose #chat-send,#work-stream #chat-apply { background:#ffc18c !important; color:#2d1c10 !important; box-shadow:none }
+#work-scope { padding:17px; display:flex; flex-direction:column; gap:12px; border-bottom:1px solid var(--work-line) }
+#work-browser .work-head { padding-inline:18px }
+#work-scope .chat-target { flex-wrap:wrap; background:transparent; border:0; padding:0 }
+#work-scope .target-text { min-width:95px }
+#work-scope .target-ico { color:#edb98d; background:#37312d }
+#work-scope .chat-permission { color:var(--text2) }
+.work-index { display:flex; flex:1; min-height:0; flex-direction:column; gap:10px; padding:16px }
+.work-file-heading,.work-location,.work-filter,.work-file-entry { display:flex; align-items:center; gap:8px }
+.work-file-heading { justify-content:space-between }
+.work-file-heading h3 { font-size:13px }
+.work-filter { background:var(--work-page); border:1px solid var(--work-line); border-radius:7px; padding:0 9px; color:var(--muted) }
+.work-filter:focus-within { border-color:var(--ember) }
+.work-filter input { background:none; color:var(--text); border:0; outline:none; width:100%; height:32px; min-width:0; font:inherit }
+.work-location { color:var(--text2); font-size:12px; overflow-wrap:anywhere }
+.work-location:has(span:empty) { display:none }
+#work-entries { overflow:auto; min-height:0; }
+.work-file-entry { width:100%; background:none; border:0; border-radius:6px; text-align:left; padding:7px 6px; color:var(--text2); cursor:pointer; }
+.work-file-entry-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#work-index-status { font-size:12px; color:var(--muted); overflow-wrap:anywhere }
+#work-browser-toggle,#work-browser-close { display:none }
+@media(max-width:1050px) {
+  #work-surface { grid-template-columns:minmax(0,1fr) }
+  #work-browser { display:none; position:absolute; z-index:3; right:0; top:0; bottom:0; width:min(360px,95%); box-shadow:-14px 0 38px #0005 }
+  #work-surface.browser-open #work-browser { display:flex }
+  #work-browser-toggle,#work-browser-close { display:inline-flex }
+}
+@media(max-width:530px) {
+  .work-head { flex-wrap:wrap }
+  #work-model-slot { order:3; width:100% }
+  #work-model-slot .chat-config select { max-width:none }
+  #work-compose { padding-bottom:10px }
+}

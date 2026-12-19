@@ -2,8 +2,10 @@ import { app, BrowserWindow, ipcMain, dialog, shell, Menu } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import * as fsSvc from './fs-service'
+import * as gitSvc from './git-service'
 import * as runner from './runner'
 import { stopLocalOllama } from './ollama-service'
+import { enableDesktopModels, shutdownModels } from './model-session'
 import * as debug from './debug-host'
 import { registerChat } from './chat-host'
 import * as term from './term-host'
@@ -20,6 +22,14 @@ const launchFiles = process.argv.slice(process.defaultApp ? 2 : 1)
   .filter(arg => arg && !arg.startsWith('-'))
   .map(arg => path.resolve(arg))
 const pendingFiles = new Set(launchFiles)
+// Reuse existing workspaces, recent files and local storage after the product rename.
+if (process.platform === 'win32' && app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  const legacy = path.join(app.getPath('appData'), 'Anvil IDE')
+  if (fs.existsSync(path.join(legacy, 'settings.json'))) {
+    app.setPath('userData', legacy)
+    app.setPath('sessionData', legacy)
+  }
+}
 const primaryInstance = app.requestSingleInstanceLock({ files: launchFiles })
 if (!primaryInstance) {
   app.quit()
@@ -46,7 +56,7 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     backgroundColor: '#070b1c',
-    title: 'Anvil IDE',
+    title: 'Alcor',
     icon: path.join(__dirname, '../../resources/icon.ico'),
     titleBarStyle: 'hidden',
     // 与界面标题栏（ui.css 的 --chrome）同色，系统窗口按钮才不会显得是另一块
@@ -70,8 +80,11 @@ function createWindow(): void {
   // 渲染层诊断：加载失败/控制台错误/渲染进程崩溃全部落日志
   win.webContents.on('did-fail-load', (_e, code, desc, url) =>
     console.error(`[main-bc] did-fail-load code=${code} desc=${desc} url=${url}`))
-  win.webContents.on('console-message', (_e, level, message) => {
-    if (level >= 2) console.error(`[renderer-console] ${message}`)
+  win.webContents.on('console-message', (event, ...legacy) => {
+    // Current Electron supplies the level and message on the event itself.
+    if ('level' in event && 'message' in event) {
+      if (event.level === 'warning' || event.level === 'error') console.error(`[renderer-console] ${event.message}`)
+    } else if (legacy[0] >= 2) console.error(`[renderer-console] ${legacy[1]}`)
   })
   win.webContents.on('render-process-gone', (_e, details) => {
     cancelChat?.()
@@ -114,9 +127,11 @@ __diagBc('modules-loaded')
 
 app.whenReady().then(() => {
   if (!primaryInstance) return
+  if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('com.anvilide.desktop')
   __diagBc('whenReady')
   // 自研界面：移除 Electron 默认菜单栏，保留系统窗口按钮（titleBarOverlay）
   Menu.setApplicationMenu(null)
+  enableDesktopModels()
   registerIpc()
   __diagBc('ipc-registered')
   createWindow()
@@ -132,6 +147,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  shutdownModels()
   stopLocalOllama()
   cancelChat?.()
   debug.shutdown()
@@ -222,6 +238,20 @@ function registerIpc(): void {
     await shell.trashItem(target)
     return true
   })
+
+  ipcMain.handle('fs:reveal', (_e, target: string) => {
+    if (target) shell.showItemInFolder(target)
+    return true
+  })
+
+  // —— Git 源代码管理 ——
+  ipcMain.handle('git:status', (_e, dir: string) => gitSvc.gitStatus(dir))
+  ipcMain.handle('git:init', (_e, dir: string) => gitSvc.gitInit(dir))
+  ipcMain.handle('git:stage', (_e, dir: string, file?: string) => gitSvc.gitStage(dir, file))
+  ipcMain.handle('git:unstage', (_e, dir: string, file?: string) => gitSvc.gitUnstage(dir, file))
+  ipcMain.handle('git:commit', (_e, dir: string, message: string) => gitSvc.gitCommit(dir, message))
+  ipcMain.handle('git:diff', (_e, dir: string, file: string, staged: boolean) => gitSvc.gitDiff(dir, file, staged))
+  ipcMain.handle('git:discard', (_e, dir: string, file: string) => gitSvc.gitDiscard(dir, file))
 
   // —— 运行 ——
   ipcMain.handle('run:detect', () => runner.detectCompilers(true))

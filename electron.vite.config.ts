@@ -1,4 +1,5 @@
 import { resolve } from 'path'
+import { monacoWorkers } from './packaging/monaco-workers'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 
 export default defineConfig({
@@ -22,7 +23,7 @@ export default defineConfig({
     root: resolve(__dirname, 'src/renderer'),
     // Monaco 0.52 discards both promise results when it schedules word highlighting.
     // Its own error handler ignores expected cancellations and surfaces other errors.
-    plugins: [{
+    plugins: [monacoWorkers(), {
       name: 'monaco-word-highlight-cancellation',
       enforce: 'pre',
       transform(source, id) {
@@ -31,6 +32,7 @@ export default defineConfig({
       }
     }],
     build: {
+      reportCompressedSize: false,
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') }
       }

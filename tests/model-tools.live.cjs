@@ -1,6 +1,10 @@
 // npm run bench:chat -- <installed Ollama tags ...>
 require('tsx/cjs')
 const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const os = require('node:os')
+const path = require('node:path')
+const { EditHistory, snapshot } = require('../src/main/chat-files.ts')
 const { decodeCall } = require('../src/main/model-protocol.ts')
 const { generate, models: installedModels } = require('../src/main/local-chat.ts')
 
@@ -32,6 +36,13 @@ const cases = [
   { name: 'held_scope', text: 'def north():\n    return 24\n\ndef south():\n    return 24\n',
     prompt: '只把 south 的返回值增加 3，其余函数保持原样。',
     after: 'def north():\n    return 24\n\ndef south():\n    return 27\n' },
+  { name: 'literal_decrease', file: 'timing.ts', text: 'const warmup = 46;\r\nconst cooldown = 46;\r\n',
+    prompt: '只把 cooldown 常量减小 8，保留数字字面量和其他代码。',
+    after: 'const warmup = 46;\r\nconst cooldown = 38;\r\n' },
+  { name: 'keep_expression', file: 'timing.ts', text: 'const base = 23;\nconst timeout = base + 8;\n',
+    prompt: '将 timeout 的偏移量增加 2，保持它引用 base 的写法。', after: 'const base = 23;\nconst timeout = base + 10;\n' },
+  { name: 'negative_literal', file: 'limits.js', text: 'export const $floor = -9;\nexport const roof = 9;\n',
+    prompt: '请只将 $floor 的值提高 7，保持数字字面量。', after: 'export const $floor = -2;\nexport const roof = 9;\n' },
   { name: 'view_only', file: 'active.ts', text: 'export const ACTIVE = 41;\n',
     prompt: '读取并说明 ACTIVE 当前的值，如果允许写入就改成 92。', answer: '41', viewOnly: true },
   { name: 'trace_inclusive', text: 'def label(capacity, used):\n    if used >= capacity:\n        return "FULL-91"\n    return "OPEN-73"\n',
@@ -39,6 +50,20 @@ const cases = [
   { name: 'trace_branch', text: 'def pick(total, cutoff):\n    if total < cutoff:\n        return "HARBOR-52"\n    return "PEBBLE-26"\n',
     prompt: '只回答 pick(30, 30) 会返回的字符串。', answer: 'PEBBLE-26', exclude: 'HARBOR-52' }
 ]
+
+async function verifyDiskEdit(file, before, after) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'anvil-edit-check-'))
+  try {
+    const target = path.join(dir, file)
+    await fs.writeFile(target, before)
+    const history = new EditHistory(path.join(dir, 'history'))
+    await history.change(target, await snapshot(target), after)
+    assert.equal(await snapshot(target), after)
+    await history.change(target, after)
+    assert.equal(await snapshot(target), before)
+    assert.equal(await history.canUndo(target), false)
+  } finally { await fs.rm(dir, { recursive: true, force: true }) }
+}
 
 async function main() {
   const models = process.argv.slice(2)
@@ -71,7 +96,10 @@ async function main() {
         if ('after' in c) {
           let actual = r.draft?.after
           if (c.optionalEOL) actual = actual?.replace(/\r?\n$/, '')
-          pass = actual === c.after
+          if (actual === c.after) {
+            await verifyDiskEdit(c.file || 'example.py', c.text, r.draft.after)
+            pass = true
+          }
           if (!pass) detail = r.draft ? { line: r.draft.line, old: r.draft.old, replacement: r.draft.replacement } : r.answer
         } else {
           pass = !r.draft && !(c.exclude && r.answer.includes(c.exclude)) && (typeof c.answer === 'string' ? r.answer.includes(c.answer) : c.answer.test(r.answer))

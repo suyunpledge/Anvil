@@ -48,16 +48,16 @@
 !macroend
 
 !macro customInstall
-  WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}" "" "Anvil IDE source file"
-  WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}\Application" "ApplicationName" "Anvil IDE"
+  WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}" "" "Alcor source file"
+  WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}\Application" "ApplicationName" "Alcor"
   WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
   WriteRegStr HKCU "Software\Classes\${ANVIL_CLASS}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
-  WriteRegStr HKCU "${ANVIL_APPS}" "FriendlyAppName" "Anvil IDE"
+  WriteRegStr HKCU "${ANVIL_APPS}" "FriendlyAppName" "Alcor"
   WriteRegStr HKCU "${ANVIL_APPS}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
-  WriteRegStr HKCU "${ANVIL_CAP}" "ApplicationName" "Anvil IDE"
-  WriteRegStr HKCU "${ANVIL_CAP}" "ApplicationDescription" "Anvil IDE source code editor"
+  WriteRegStr HKCU "${ANVIL_CAP}" "ApplicationName" "Alcor"
+  WriteRegStr HKCU "${ANVIL_CAP}" "ApplicationDescription" "Alcor source code editor"
   WriteRegStr HKCU "${ANVIL_CAP}" "ApplicationIcon" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
-  WriteRegStr HKCU "Software\RegisteredApplications" "Anvil IDE" "${ANVIL_CAP}"
+  WriteRegStr HKCU "Software\RegisteredApplications" "Alcor" "${ANVIL_CAP}"
   !insertmacro SourceTypes RegisterSource
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
@@ -66,7 +66,7 @@
   !insertmacro SourceTypes UnregisterSource
   DeleteRegKey HKCU "Software\Classes\${ANVIL_CLASS}"
   DeleteRegKey HKCU "${ANVIL_APPS}"
-  DeleteRegValue HKCU "Software\RegisteredApplications" "Anvil IDE"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Alcor"
   DeleteRegKey HKCU "${ANVIL_CAP}"
   DeleteRegKey /ifempty HKCU "Software\AnvilIDE"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

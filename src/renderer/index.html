@@ -7,13 +7,15 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
   />
-  <title>Anvil IDE</title>
+  <link rel="icon" type="image/png" href="./anvil.png" />
+  <title>Alcor</title>
 </head>
 <body>
   <div id="app">
     <!-- 标题栏（右侧为系统原生窗口按钮，内容避开右侧 150px） -->
     <header id="titlebar">
-      <div class="brand"><i data-ic="brand"></i><span class="brand-name">Anvil</span><span class="brand-tag">IDE</span></div>
+      <div class="brand"><i data-ic="brand"></i><span class="brand-name">Alcor</span><span class="brand-tag">Code</span></div>
+      <button type="button" id="work-back" class="mini-btn" hidden><i data-ic="arrowLeft"></i>返回 Code</button>
       <!-- 菜单按钮直接写在 HTML 里（标题栏是拖动区，按钮各自设 no-drag），菜单内容由 workbench.ts 绑定 -->
       <nav id="menubar" aria-label="菜单栏">
         <button type="button" class="menubar-item">文件</button>
@@ -50,9 +52,10 @@
         <i data-ic="play"></i><span>运行</span><span class="run-key">F5</span>
       </button>
       <button id="btn-stop" class="tb-btn stop" title="结束正在运行的程序" disabled><i data-ic="stop"></i><span>停止</span></button>
+      <button id="btn-preview" class="tb-btn preview-btn" title="实时预览 Markdown / HTML（Ctrl+Shift+V）" hidden><i data-ic="eye"></i><span>预览</span></button>
       <span id="lang-badge" class="lang-badge" title="当前文件类型">—</span>
       <div class="tb-spacer"></div>
-      <button id="btn-work" class="tb-btn work-entry" title="Work 文件整理（Ctrl+Shift+W）：授权一个文件夹，用一句话让本地 AI 批量查找、移动文件（可预览、可撤销）"><i data-ic="folders"></i><span>Work 整理</span></button>
+      <button id="btn-work" class="tb-btn work-entry" title="打开 Work 工作台（Ctrl+Shift+W）"><i data-ic="folders"></i><span>Work 工作台</span></button>
       <span id="anvil-dot" class="anvil-dot off" title="本地 AI 模型状态">本地 AI</span>
     </div>
 
@@ -63,8 +66,10 @@
         <button class="side-tab active" data-pane="files" title="资源管理器（Ctrl+Shift+E）"><i data-ic="files"></i><span>文件</span></button>
         <button class="side-tab" data-pane="search" title="在项目中搜索（Ctrl+Shift+F）"><i data-ic="search"></i><span>搜索</span></button>
         <button class="side-tab" data-pane="outline" title="文档大纲：当前文件里的函数、类（Ctrl+Alt+T）"><i data-ic="outline"></i><span>大纲</span></button>
+        <button class="side-tab" data-pane="git" title="Git 源代码管理（Ctrl+Shift+G）"><i data-ic="gitBranch"></i><span>源码</span><span id="git-badge" class="ab-badge"></span></button>
+        <button class="side-tab" data-pane="devtools" title="内置开发工具箱（Ctrl+Shift+D）"><i data-ic="wrench"></i><span>工具</span></button>
         <button class="side-tab" data-pane="anvil" title="AI 代码助手：读懂、检查、修改代码（Ctrl+Shift+A）"><i data-ic="chat"></i><span>AI 助手</span></button>
-        <button class="side-tab" data-pane="anvil" data-mode="work" title="Work 文件整理：让 AI 批量查找、移动文件（Ctrl+Shift+W）"><i data-ic="folders"></i><span>Work</span></button>
+        <button class="side-tab" data-pane="anvil" data-mode="work" title="打开 Work 工作台（Ctrl+Shift+W）"><i data-ic="folders"></i><span>Work</span></button>
         <div class="ab-fill"></div>
         <button class="side-tab" data-pane="settings" title="设置（Ctrl+,）"><i data-ic="settings"></i><span>设置</span></button>
       </nav>
@@ -114,6 +119,22 @@
           <p id="outline-status" class="pane-status"></p>
           <div id="outline-list"></div>
         </div>
+        <div id="pane-git" class="side-pane">
+          <header class="pane-head">
+            <span class="pane-title">源代码管理</span>
+            <div class="pane-actions">
+              <button id="git-stage-all" class="mini-btn icon-only" title="暂存全部更改" aria-label="暂存全部更改"><i data-ic="plus"></i></button>
+              <button id="git-refresh" class="mini-btn icon-only" title="刷新 Git 状态" aria-label="刷新 Git 状态"><i data-ic="refresh"></i></button>
+            </div>
+          </header>
+          <div id="git-body"></div>
+        </div>
+        <div id="pane-devtools" class="side-pane">
+          <header class="pane-head">
+            <span class="pane-title">开发工具箱</span>
+          </header>
+          <div id="devtools-body"></div>
+        </div>
         <div id="pane-anvil" class="side-pane"></div>
         <div id="pane-settings" class="side-pane">
           <header class="pane-head"><span class="pane-title">设置</span></header>
@@ -130,13 +151,24 @@
         <div id="breadcrumbs" aria-label="文件路径" hidden></div>
         <div id="editor-host">
           <div id="editor"></div>
+          <aside id="preview-pane" aria-label="实时预览" hidden>
+            <header class="preview-bar">
+              <span class="preview-title"><i data-ic="eye"></i><span id="preview-label">实时预览</span></span>
+              <div class="preview-tools">
+                <button id="preview-refresh" type="button" class="mini-btn icon-only" title="刷新预览" aria-label="刷新预览"><i data-ic="refresh"></i></button>
+                <button id="preview-close" type="button" class="mini-btn icon-only" title="关闭预览" aria-label="关闭预览"><i data-ic="x"></i></button>
+              </div>
+            </header>
+            <div id="preview-md" class="preview-md" hidden></div>
+            <iframe id="preview-html" class="preview-html" sandbox="allow-scripts" title="HTML 实时预览" hidden></iframe>
+          </aside>
           <!-- 开始页（对标 VS 2022 启动窗口）：左「打开最近使用的内容」，右「开始使用」 -->
           <div id="welcome" class="welcome">
             <div class="start">
               <header class="start-head">
                 <div class="w-logo"><i data-ic="brand"></i></div>
                 <div>
-                  <h1>Anvil <span class="w-accent">IDE</span></h1>
+                  <h1><span class="w-accent">Alcor</span></h1>
                   <p>好上手的本地代码编辑器 · 一键运行 · 内置本地 AI 助手</p>
                 </div>
               </header>
@@ -154,7 +186,7 @@
                   <button id="w-newproj" class="start-card primary"><i data-ic="project"></i><span><b>新建项目</b><small>选 C / C++ / Python / Java / JS 模板，自带能直接运行的示例</small></span></button>
                   <button id="w-open" class="start-card"><i data-ic="folderOpen"></i><span><b>打开文件夹</b><small>打开已有的代码文件夹，左边会列出其中的文件</small></span></button>
                   <button id="w-openfile" class="start-card"><i data-ic="fileCode"></i><span><b>打开文件</b><small>只打开一个代码文件，也可以直接拖进窗口</small></span></button>
-                  <button id="w-work" class="start-card work"><i data-ic="folders"></i><span><b>Work 整理文件</b><small>用一句话让本地 AI 批量查找、移动文件</small></span></button>
+                  <button id="w-work" class="start-card work"><i data-ic="folders"></i><span><b>Work 工作台</b><small>与本地 AI 对话，浏览和整理授权目录</small></span></button>
                   <button id="w-ai" class="start-card"><i data-ic="chat"></i><span><b>问问 AI 助手</b><small>读懂代码、找错误、帮你改代码</small></span></button>
                   <div class="w-tips">
                     <div><kbd>F5</kbd> 一键编译运行 · <kbd>Ctrl+Shift+P</kbd> 搜索全部功能</div>
@@ -215,6 +247,31 @@
       </aside>
     </div>
 
+    <main id="work-surface" aria-label="Work 工作台" hidden>
+      <section class="work-dialogue" aria-labelledby="work-chat-title">
+        <header class="work-head">
+          <h1 id="work-chat-title"><i data-ic="chat"></i>工作对话</h1>
+          <div id="work-model-slot"></div>
+          <button id="work-browser-toggle" type="button" class="mini-btn" aria-controls="work-browser" aria-expanded="false"><i data-ic="folders"></i>工作区</button>
+        </header>
+        <div id="work-stream" class="work-stream"></div>
+        <div id="work-compose"></div>
+      </section>
+      <aside id="work-browser" aria-labelledby="work-browser-title">
+        <header class="work-head"><h2 id="work-browser-title"><i data-ic="folders"></i>工作区</h2>
+          <button id="work-browser-close" type="button" class="mini-btn icon-only" aria-label="收起工作区"><i data-ic="x"></i></button>
+        </header>
+        <div id="work-scope"></div>
+        <div class="work-index">
+          <div class="work-file-heading"><h3>目录内容</h3><button id="work-refresh" type="button" class="mini-btn icon-only" title="刷新目录" aria-label="刷新目录"><i data-ic="refresh"></i></button></div>
+          <label class="work-filter"><i data-ic="search"></i><input id="work-filter" aria-label="在授权目录中查找文件和文件夹" placeholder="查找文件和文件夹" type="search" /></label>
+          <div class="work-location"><button id="work-parent" type="button" class="mini-btn icon-only" aria-label="返回上一级目录"><i data-ic="arrowLeft"></i></button><span id="work-location"></span></div>
+          <div id="work-entries"></div>
+          <p id="work-index-status" role="status"></p>
+        </div>
+      </aside>
+    </main>
+
     <!-- 输出控制台 -->
     <div id="console-wrap" class="collapsed">
       <div id="console-resizer" class="resizer h" title="拖动调整高度（Ctrl+J 收起 / 展开，双击标题栏也可以）"></div>
@@ -262,10 +319,12 @@
 
     <!-- 状态栏 -->
     <footer id="statusbar">
+      <i data-ic="brand" aria-hidden="true"></i>
       <span id="st-message" role="status">就绪</span>
+      <button type="button" id="st-git" class="st-btn" title="打开源代码管理（Ctrl+Shift+G）" hidden><i data-ic="gitBranch"></i><span id="st-git-label"></span></button>
       <button type="button" id="st-compiler" title="检查运行环境">运行环境探测中…</button>
       <button type="button" id="st-problems" class="st-btn" title="没有发现问题"></button>
-      <span id="st-anvil">Anvil：未连接</span>
+      <span id="st-anvil">AI：未连接</span>
       <div class="spacer"></div>
       <button type="button" id="st-cursor" class="st-btn" title="跳转到行（Ctrl+G）">行 1，列 1</button>
       <button type="button" id="st-indent" class="st-btn" title="选择缩进方式" hidden></button>

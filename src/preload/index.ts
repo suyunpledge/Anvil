@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { ProjectPreview } from '../shared/types'
 import type {
   CompilerInfo,
   DebugAction,
@@ -6,6 +7,7 @@ import type {
   DebugWatch,
   ExitInfo,
   FsEntry,
+  GitStatusSnapshot,
   OutChunk,
   ReadResult,
   RunStartResult,
@@ -14,7 +16,7 @@ import type {
   WorkspaceMatch,
   WorkspaceResults
 } from '../shared/types'
-import type { WorkChoice, WorkPreview } from '../shared/types'
+import type { WorkAdjustment, WorkPreview } from '../shared/types'
 
 const api = {
   pathForDroppedFile: (file: File): string => webUtils.getPathForFile(file),
@@ -53,6 +55,15 @@ const api = {
   renameEntry: (oldPath: string, newName: string): Promise<string> =>
     ipcRenderer.invoke('fs:rename', oldPath, newName),
   deleteEntry: (p: string): Promise<boolean> => ipcRenderer.invoke('fs:delete', p),
+  revealInFolder: (p: string): Promise<boolean> => ipcRenderer.invoke('fs:reveal', p),
+
+  gitStatus: (dir: string): Promise<GitStatusSnapshot> => ipcRenderer.invoke('git:status', dir),
+  gitInit: (dir: string): Promise<boolean> => ipcRenderer.invoke('git:init', dir),
+  gitStage: (dir: string, file?: string): Promise<boolean> => ipcRenderer.invoke('git:stage', dir, file),
+  gitUnstage: (dir: string, file?: string): Promise<boolean> => ipcRenderer.invoke('git:unstage', dir, file),
+  gitCommit: (dir: string, message: string): Promise<string> => ipcRenderer.invoke('git:commit', dir, message),
+  gitDiff: (dir: string, file: string, staged: boolean): Promise<string> => ipcRenderer.invoke('git:diff', dir, file, staged),
+  gitDiscard: (dir: string, file: string): Promise<boolean> => ipcRenderer.invoke('git:discard', dir, file),
 
   detectCompilers: (): Promise<CompilerInfo[]> => ipcRenderer.invoke('run:detect'),
   startRun: (file: string, sample?: RunCase): Promise<RunStartResult> => ipcRenderer.invoke('run:start', file, sample),
@@ -79,15 +90,21 @@ const api = {
   },
 
   chatModels: (): Promise<string[]> => ipcRenderer.invoke('chat:models'),
+  projectSelect: ():Promise<{file:string;undo:boolean}|null> => ipcRenderer.invoke('project:select'),
+  projectSend: (model:string,goal:string,viewOnly:boolean):Promise<{read:string[];steps:{file:string;instruction:string}[];unchanged:string[];preview:ProjectPreview|null}> =>
+    ipcRenderer.invoke('project:send',model,goal,viewOnly),
+  projectApply: (id:string):Promise<{text:string;undo:boolean;undoFile:string;preview:ProjectPreview|null}> => ipcRenderer.invoke('project:apply',id),
+  projectUndo: (file:string):Promise<{text:string;undo:boolean;undoFile:string}> => ipcRenderer.invoke('project:undo',file),
   workSelect: (): Promise<{ file: string; undo: boolean } | null> => ipcRenderer.invoke('work:select'),
   workSend: (model: string, prompt: string, viewOnly = false): Promise<{ answer: string; preview: WorkPreview | null }> =>
     ipcRenderer.invoke('work:send', model, prompt, viewOnly),
-  workChoice: (id: string, target: number | 'conflicts', choice: WorkChoice): Promise<WorkPreview> =>
+  workChoice: (id: string, target: number | 'conflicts', choice: WorkAdjustment): Promise<WorkPreview> =>
     ipcRenderer.invoke('work:choice', id, target, choice),
   workApply: (id: string, open: string[]): Promise<{ preview: WorkPreview | null; moved:number; skipped:number }> =>
     ipcRenderer.invoke('work:apply', id, open),
   workUndo: (open: string[]): Promise<boolean> => ipcRenderer.invoke('work:undo', open),
   workCanUndo: (): Promise<boolean> => ipcRenderer.invoke('work:canUndo'),
+  workWorkspace: (): Promise<{ directories:string[]; files:string[] }> => ipcRenderer.invoke('work:workspace'),
   chatRelease: (): Promise<void> => ipcRenderer.invoke('chat:release'),
   chatSelect: (suggested?: string): Promise<{ file: string; undo: boolean } | null> => ipcRenderer.invoke('chat:select', suggested),
   chatSend: (model: string, prompt: string, viewOnly = false): Promise<{

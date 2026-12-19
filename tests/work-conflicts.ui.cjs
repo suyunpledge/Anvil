@@ -13,7 +13,7 @@ const area = fs.mkdtempSync(path.join(os.tmpdir(), 'anvil-conflict-ui-'))
 const profile = path.join(area,'profile')
 fs.mkdirSync(profile)
 app.setPath('userData',profile)
-const archive = path.resolve('dist/win-unpacked/resources/app.asar')
+const archive = path.join(path.resolve(process.env.ANVIL_TEST_RESOURCES || 'dist/' + require('../package.json').version + '/win-unpacked/resources'), 'app.asar')
 app.setAppPath(archive)
 let root
 const codeFile=path.join(area,'config.ts')

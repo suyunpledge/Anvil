@@ -10,6 +10,7 @@ import { insertSnippetMenu } from './snippets'
 import { toggleBookmark, jumpBookmark, clearBookmarks } from './bookmarks'
 import { goBack, goForward, canGoBack, canGoForward } from './nav'
 import { newProjectDialog } from './startpage'
+import { canPreview, togglePreview } from './preview'
 import type { PickerMode } from './quick-picker'
 import type { initDebugger } from './debugger'
 
@@ -87,6 +88,22 @@ export function initWorkbench(ctx: {
       { label: '向下移动行', shortcut: 'Alt+↓', enabled: hasFile, run: run('editor.action.moveLinesDownAction') },
       { label: '向下复制行', shortcut: 'Shift+Alt+↓', enabled: hasFile, run: run('editor.action.copyLinesDownAction') },
       { label: '格式化文档', shortcut: 'Ctrl+K Ctrl+D', enabled: () => ['json', 'javascript', 'typescript', 'css', 'html'].includes(activeTab()?.model.getLanguageId() ?? ''), run: run('editor.action.formatDocument') },
+      { label: '升序排列选中行', icon: 'sortAsc', enabled: hasFile, run: run('editor.action.sortLinesAscending') },
+      { label: '删除重复行', enabled: hasFile, run: () => {
+        const model = editor.getModel()
+        const sel = editor.getSelection()
+        if (!model || !sel) return
+        const start = sel.isEmpty() ? 1 : sel.startLineNumber
+        const end = sel.isEmpty() ? model.getLineCount() : sel.endLineNumber
+        const range = new monaco.Range(start, 1, end, model.getLineMaxColumn(end))
+        const lines = model.getValueInRange(range).split(/\r?\n/)
+        const unique = Array.from(new Set(lines))
+        if (unique.length === lines.length) { showFeedback('没有发现重复行'); return }
+        editor.executeEdits('dedupe-lines', [{ range, text: unique.join(model.getEOL()) }])
+        showFeedback(`已移除 ${lines.length - unique.length} 行重复内容`)
+      } },
+      { label: '转为大写', enabled: hasFile, run: run('editor.action.transformToUppercase') },
+      { label: '转为小写', enabled: hasFile, run: run('editor.action.transformToLowercase') },
       { label: '插入代码片段…', icon: 'snippet', shortcut: 'Ctrl+K Ctrl+X', enabled: hasFile, run: insertSnippetMenu },
       '-',
       { label: '切换书签', icon: 'bookmark', shortcut: 'Ctrl+K Ctrl+K', enabled: hasFile, run: toggleBookmark },
@@ -111,8 +128,11 @@ export function initWorkbench(ctx: {
       { label: '资源管理器', icon: 'files', shortcut: 'Ctrl+Shift+E', run: () => bus.emit('pane:show', 'files') },
       { label: '搜索', icon: 'search', shortcut: 'Ctrl+Shift+F', run: openSearchView },
       { label: '文档大纲', icon: 'outline', shortcut: 'Ctrl+Alt+T', run: () => bus.emit('pane:show', 'outline') },
+      { label: '源代码管理 (Git)', icon: 'gitBranch', shortcut: 'Ctrl+Shift+G', run: () => bus.emit('pane:show', 'git') },
+      { label: '开发工具箱', icon: 'wrench', shortcut: 'Ctrl+Shift+D', run: () => bus.emit('pane:show', 'devtools') },
+      { label: '实时预览 Markdown / HTML', icon: 'eye', shortcut: 'Ctrl+Shift+V', enabled: canPreview, run: togglePreview },
       { label: 'AI 助手', icon: 'chat', shortcut: 'Ctrl+Shift+A', run: () => bus.emit('ai:open', 'code') },
-      { label: 'Work 文件整理', icon: 'folders', shortcut: 'Ctrl+Shift+W', run: () => bus.emit('ai:open', 'work') },
+      { label: 'Work 工作台', icon: 'folders', shortcut: 'Ctrl+Shift+W', run: () => bus.emit('ai:open', 'work') },
       '-',
       { label: '问题（错误列表）', icon: 'problems', shortcut: 'Ctrl+Shift+M', run: () => ctx.showPanel('problems') },
       { label: '任务列表（TODO）', icon: 'check', run: () => ctx.showPanel('tasks') },
@@ -149,7 +169,7 @@ export function initWorkbench(ctx: {
       { label: '键盘快捷键', icon: 'keyboard', run: showShortcuts },
       { label: '命令面板（搜索全部功能）', icon: 'command', shortcut: 'Ctrl+Shift+P', run: () => ctx.openPicker('commands') },
       '-',
-      { label: '关于 Anvil IDE', icon: 'info', run: showAbout }
+      { label: '关于 Alcor', icon: 'info', run: showAbout }
     ]]
   ]
   initMenubar($('menubar'), menus, report)
@@ -161,6 +181,7 @@ export function initWorkbench(ctx: {
 
   // —— 全局快捷键（编辑器内部已有的 Ctrl+F / Ctrl+/ 等交给 Monaco）——
   window.addEventListener('keydown', (e) => {
+    if (!$('work-surface').hidden) return
     if (e.defaultPrevented || e.isComposing || isChordKey(e) || document.querySelector('dialog[open]')) return
     const ctrl = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()

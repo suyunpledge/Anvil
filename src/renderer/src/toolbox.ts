@@ -6,6 +6,7 @@ import { showShortcuts } from './dialogs'
 import { insertSnippetMenu } from './snippets'
 import { toggleBookmark, jumpBookmark } from './bookmarks'
 import { newProjectDialog } from './startpage'
+import { canPreview, togglePreview } from './preview'
 import type { initDebugger } from './debugger'
 
 type Panel = PanelName
@@ -69,7 +70,7 @@ export function initToolbox(options: {
   const sections: Record<string, Tool[]> = {
     AI: [
       { title: '打开 AI 代码助手', run: () => bus.emit('ai:open', 'code') },
-      { title: '打开 Work 文件整理（批量查找 / 移动文件）', run: () => bus.emit('ai:open', 'work') }
+      { title: '打开 Work 工作台（对话与文件整理）', run: () => bus.emit('ai:open', 'work') }
     ],
     导航: [
       { title: '在项目中搜索', shortcut: 'Ctrl+Shift+F', run: openSearchView },
@@ -82,6 +83,9 @@ export function initToolbox(options: {
       { title: '在当前文件中替换', shortcut: 'Ctrl+H', available: hasFile, run: () => editorAction('editor.action.startFindReplaceAction') },
       { title: '切换行注释', shortcut: 'Ctrl+/', available: hasFile, run: () => editorAction('editor.action.commentLine') },
       { title: '格式化文档', shortcut: 'Shift+Alt+F', available: formatIsAvailable, run: () => editorAction('editor.action.formatDocument') },
+      { title: '升序排列选中行', available: hasFile, run: () => editorAction('editor.action.sortLinesAscending') },
+      { title: '转为大写', available: hasFile, run: () => editorAction('editor.action.transformToUppercase') },
+      { title: '转为小写', available: hasFile, run: () => editorAction('editor.action.transformToLowercase') },
       { title: '保存全部', available: hasUnsavedTabs, run: async () => {
         const count = await saveAll()
         if (count) showFeedback(`已保存 ${count} 个文件`)
@@ -93,6 +97,9 @@ export function initToolbox(options: {
       { title: '切换光标处断点', shortcut: 'F9', available: options.debug.canMark, run: options.debug.toggleAtCursor }
     ],
     视图: [
+      { title: '实时预览 Markdown / HTML', shortcut: 'Ctrl+Shift+V', available: canPreview, run: togglePreview },
+      { title: '源代码管理 (Git)', shortcut: 'Ctrl+Shift+G', run: () => bus.emit('pane:show', 'git') },
+      { title: '内置开发工具箱（JSON / 编解码 / 正则）', shortcut: 'Ctrl+Shift+D', run: () => bus.emit('pane:show', 'devtools') },
       { title: '切换自动换行', shortcut: 'Alt+Z', available: hasFile, run: toggleWrap },
       { title: '切换代码缩略图', run: toggleMinimap },
       { title: '资源管理器', shortcut: 'Ctrl+Shift+E', run: () => bus.emit('pane:show', 'files') },
@@ -197,7 +204,7 @@ export function initToolbox(options: {
   toggle.addEventListener('pointercancel', endDrag)
   toggle.addEventListener('click', (event) => {
     if (dragged && event.detail > 0) return
-    setOpen(panel.hidden)
+    setOpen(Boolean(panel.hidden))
   })
 
   $('toolbox-commands').addEventListener('click', () => {
@@ -209,6 +216,7 @@ export function initToolbox(options: {
     if (!toolbox.contains(event.target as Node)) setOpen(false)
   })
   window.addEventListener('keydown', (event) => {
+    if (!$('work-surface').hidden) return
     if (event.defaultPrevented || event.isComposing || isChordKey(event) || document.querySelector('dialog[open]')) return
     if (event.key === 'Escape' && !panel.hidden) {
       setOpen(false, toolbox.contains(document.activeElement))

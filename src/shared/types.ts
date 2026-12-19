@@ -92,6 +92,7 @@ export interface WoEvent {
   [key: string]: unknown
 }
 export type WorkChoice = 'move' | 'skip' | 'rename'
+export type WorkAdjustment = WorkChoice | { group: number }
 export interface WorkPreviewRow {
   fileId: number
   from: string
@@ -104,5 +105,31 @@ export interface WorkPreviewRow {
 }
 export interface WorkPreview {
   id: string
+  groups: string[]
   rows: WorkPreviewRow[]
+}
+export interface ProjectPreview { id:string; file:string; relative:string; old:string; replacement:string; left:number }
+
+export interface GitFileStatus {
+  path: string
+  indexStatus: string
+  workStatus: string
+  staged: boolean
+  untracked: boolean
+}
+
+export interface GitCommitEntry {
+  hash: string
+  date: string
+  author: string
+  message: string
+}
+
+export interface GitStatusSnapshot {
+  available: boolean
+  isRepo: boolean
+  branch: string
+  changes: GitFileStatus[]
+  commits: GitCommitEntry[]
+  error?: string
 }

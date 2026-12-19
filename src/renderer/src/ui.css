@@ -1,4 +1,4 @@
-/* 铁砧 IDE — 自研界面（非 VSCode 工作台）。系统字体栈，无远程资源。 */
+/* Alcor — 自研界面（非 VSCode 工作台）。系统字体栈，无远程资源。 */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
@@ -56,7 +56,8 @@ kbd {
 /* —— 图标 —— */
 i[data-ic] { display: inline-flex; flex: none; }
 svg.ic { width: 16px; height: 16px; display: block; }
-svg.brand-mark { width: 100%; height: 100%; display: block; }
+img.brand-mark { width: 100%; height: 100%; display: block; object-fit: contain; }
+#statusbar > i[data-ic="brand"] { width: 18px; height: 18px; }
 
 /* —— 标题栏（titleBarOverlay 的原生按钮在最右侧 ~150px） —— */
 #titlebar {
@@ -71,7 +72,7 @@ svg.brand-mark { width: 100%; height: 100%; display: block; }
   -webkit-app-region: drag;
 }
 #titlebar .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.4px; }
-#titlebar .brand i[data-ic] { width: 22px; height: 22px; filter: drop-shadow(0 1px 4px rgba(255, 155, 69, 0.25)); }
+#titlebar .brand i[data-ic] { width: 24px; height: 24px; filter: drop-shadow(0 1px 4px rgba(22, 194, 255, 0.25)); }
 .brand-name { font-size: 14px; color: var(--text); }
 .brand-tag {
   padding: 2px 6px; border-radius: 5px; font: 700 9.5px/1.2 var(--mono); letter-spacing: 0.6px;
@@ -501,7 +502,7 @@ svg.brand-mark { width: 100%; height: 100%; display: block; }
     var(--bg);
 }
 .welcome.hidden { display: none; }
-.w-logo { width: 84px; height: 84px; margin-bottom: 4px; filter: drop-shadow(0 14px 30px rgba(255, 155, 69, 0.22)); }
+.w-logo { width: 84px; height: 84px; margin-bottom: 4px; filter: drop-shadow(0 14px 30px rgba(22, 194, 255, 0.22)); }
 .w-logo i[data-ic] { width: 100%; height: 100%; }
 .welcome h1 { font-size: 28px; font-weight: 700; letter-spacing: 0.5px; }
 .w-accent {
@@ -837,6 +838,7 @@ svg.brand-mark { width: 100%; height: 100%; display: block; }
 .work-move-row { padding: 6px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border); }
 .work-move-row[data-state="skip"] { opacity: 0.62; }
 .work-move-row[data-state="conflict"] { border-color: rgba(244, 181, 77, 0.45); background: rgba(244, 181, 77, 0.06); }
+.work-include { flex: none; margin: 0; cursor: pointer; accent-color: var(--green-hi); }
 .work-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .work-path { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 11.5px/1.5 var(--mono); color: var(--text); }
 .work-state { flex: none; padding: 0 7px; border-radius: 8px; font-size: 10.5px; font-weight: 700; color: var(--green-hi); background: rgba(43, 196, 127, 0.12); }
@@ -844,6 +846,8 @@ svg.brand-mark { width: 100%; height: 100%; display: block; }
 .work-move-row[data-state="conflict"] .work-state { color: var(--yellow); background: rgba(244, 181, 77, 0.14); }
 #work-moves .work-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0 0 24px; color: var(--yellow); font-size: 11.5px; letter-spacing: 0; }
 #work-moves .work-choice.bulk { margin: 0 0 4px; padding: 7px 9px; border-radius: 8px; color: var(--text2); background: var(--panel2); font-weight: 600; }
+#work-moves .work-choice.work-group { color: var(--text2); }
+.work-group select { max-width: 68%; }
 .work-choice select {
   flex: none; height: 26px; padding: 0 6px; color: var(--text); background: var(--bg);
   border: 1px solid var(--border2); border-radius: 6px; font: inherit; font-size: 11.5px;

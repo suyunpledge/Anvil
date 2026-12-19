@@ -28,6 +28,46 @@ test('concurrent catalog users share discovery; cancellation is per caller',asyn
   assert.equal(count,2)
 })
 
+test('only the last cancelled catalog user aborts discovery and a retry owns a fresh probe',async t=>{
+  require('tsx/cjs')
+  const {models,modelEndpoint}=require('../src/main/local-chat.ts')
+  const probes=[]
+  t.mock.method(globalThis,'fetch',(url,{signal})=>new Promise((resolve,reject)=>{
+    probes.push({url,signal,resolve,reject})
+  }))
+  const first=new AbortController(),second=new AbortController()
+  const a=modelEndpoint('local',first.signal)
+  const b=modelEndpoint('local',second.signal)
+  assert.equal(probes.length,1)
+  first.abort(Error('取消一'))
+  await assert.rejects(a,/取消一/)
+  assert.equal(probes[0].signal.aborted,false)
+  second.abort(Error('取消二'))
+  await assert.rejects(b,/取消二/)
+  const retry=modelEndpoint('local')
+  const aborted=probes[0].signal.aborted
+  // A transport may settle late. This must neither trigger failover nor erase
+  // the new in-flight probe when the old promise finishes.
+  probes[0].reject(Error('delayed disconnect'))
+  await new Promise(resolve=>setImmediate(resolve))
+  const shared=models()
+  for(const probe of probes.slice(1))probe.resolve(Response.json({models:[{name:'local'}]}))
+  const [url,names]=await Promise.all([retry,shared])
+  assert.equal(aborted,true)
+  assert.equal(probes.length,2)
+  assert.equal(probes[0].url,probes[1].url)
+  assert.deepEqual(names,['local'])
+  assert.equal(url,probes[1].url.replace('/api/tags','/api/chat'))
+})
+test('an already cancelled endpoint never begins catalog discovery',async t=>{
+  require('tsx/cjs')
+  const {modelEndpoint}=require('../src/main/local-chat.ts')
+  let requests=0
+  t.mock.method(globalThis,'fetch',async()=>{requests++;return Response.json({models:[]})})
+  await assert.rejects(modelEndpoint('local',AbortSignal.abort(Error('已取消'))),/已取消/)
+  assert.equal(requests,0)
+})
+
 test('AI edits require an exact base and undo survives a new host', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'anvil-chat-test-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
@@ -130,5 +170,59 @@ test('local model repairs invalid tool requests before producing a reviewable ch
   const repaired=await ask('请把 n 改为 8','sample.py')
   assert.match(inputs.at(-1),/尚无修改提议/)
   assert.equal(repaired.draft.after,before.replace('n = 1','n = 8'))
+  const constants = 'const early = 51;\r\nconst late = 51;\r\n'
+  replies.push({action:'replace',old:'const early = 51;',replacement:'const early = 47;'},
+    {action:'replace',old:'const late = 51;',replacement:'const late = 47;'})
+  const numeric = await generate('test-coder','只把 late 的值减少 4。','limits.ts',constants,[],new AbortController().signal)
+  assert.match(inputs.at(-1), /只修改这行：const late = 51;/)
+  assert.equal(numeric.draft.after, 'const early = 51;\r\nconst late = 47;\r\n')
+  replies.push({action:'replace',old:'const late = 51;',replacement:'const late = 4;'},
+    {action:'replace',old:'const late = 51;',replacement:'const late = 47;'})
+  const literal = await generate('test-coder','只把 late 的值减少 4，保持数字字面量。','limits.ts',constants,[],new AbortController().signal)
+  assert.match(inputs.at(-1), /整数调整结果是：const late = 47;/)
+  assert.equal(literal.draft.after,numeric.draft.after)
   assert.equal(replies.length, 0)
+})
+
+test('A structured patch cannot survive a truncated, failed or cancelled model turn',async t=>{
+  require('tsx/cjs')
+  const {generate}=require('../src/main/local-chat.ts')
+  const call={message:{content:JSON.stringify({action:'replace',old:'old',replacement:'new'})}}
+  let result,requests=0,cancel=false
+  const turn=new AbortController()
+  t.mock.method(global,'fetch',async url=>{
+    if(url.endsWith('/tags'))return Response.json({models:[{name:'local'}]})
+    requests++
+    if(cancel)turn.abort(Error('任务已取消'))
+    return Response.json(result)
+  })
+  const run=()=>generate('local','edit','file.ts','old',[],turn.signal)
+  for(const invalid of [{done_reason:'length'},{done:false},{error:'offline'}]){
+    result={...call,...invalid}
+    await assert.rejects(run(),/未完成|失败/)
+  }
+  result=call
+  assert.equal((await run()).draft.after,'new')
+  cancel=true
+  await assert.rejects(run(),/任务已取消/)
+  assert.equal(requests,5)
+})
+
+test('Queued Code writes check revocation before the final replacement',async t=>{
+  require('tsx/cjs')
+  const {EditHistory}=require('../src/main/chat-files.ts')
+  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'anvil-revoke-')))
+  t.after(()=>fs.rm(root,{recursive:true,force:true}))
+  const file=path.join(root,'file.ts')
+  await fs.writeFile(file,'before')
+  const history=new EditHistory(path.join(root,'undo'))
+  const turn=new AbortController()
+  const rename=fs.rename
+  t.mock.method(fs,'rename',async (from,to)=>{
+    await rename(from,to)
+    if(to.endsWith('.json'))turn.abort(Error('已撤回'))
+  })
+  await assert.rejects(history.change(file,'before','after',turn.signal),/已撤回/)
+  assert.equal(await fs.readFile(file,'utf8'),'before')
+  assert.equal(await history.canUndo(file),false)
 })

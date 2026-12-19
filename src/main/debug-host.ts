@@ -2,10 +2,10 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { app } from 'electron'
+import { stdioBridge } from './native-build'
 import { GdbMi, str, tuple } from './gdb-mi'
 import { openDebugConsole } from './debug-console'
-import { readFileSmart } from './fs-service'
+import { sourceEncoding } from './fs-service'
 import { stopProcess } from './process-host'
 import { languageKind, resolveCompiler, resolveGdb, toolEnvironment } from './toolchains'
 import type { DebugAction, DebugSnapshot, DebugWatch } from '../shared/types'
@@ -50,11 +50,10 @@ function complete(session: Session, result: Result): void {
   void session.gdb?.close()
 }
 
-function build(session: Session, exe: string, compiler: string, standard: string, charset: string,
+function build(session: Session, exe: string, compiler: string, standard: string, charset: string, bridge: string,
   env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolve, reject) => {
     const source = session.view.file
-    const bridge = path.join(path.dirname(exe), 'debug-stdio.c')
     const proc = spawn(compiler, [standard, '-g', '-O0', '-fdiagnostics-color=never', '-finput-charset=' + charset,
       '-fexec-charset=UTF-8', source, bridge, '-o', exe],
       { cwd: path.dirname(source), env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -162,14 +161,14 @@ async function prepare(session: Session, lines: number[], output: (text: string)
     const env = await toolEnvironment(path.dirname(source), compiler)
     if (session.result) return
     directory = await fs.mkdtemp(path.join(root, 'anvil-debug-'))
-    const { encoding } = await readFileSmart(source)
+    const encoding = await sourceEncoding(source)
     if (session.result) return
     const exe = path.join(directory, process.platform === 'win32' ? 'program.exe' : 'program')
-    await fs.copyFile(path.join(app.getAppPath(), 'resources', 'debug-stdio.c'), path.join(directory, 'debug-stdio.c'))
+    const bridge = await stdioBridge(compiler, 'debug', directory)
     session.console = await openDebugConsole(directory, output)
     if (session.result) return
     await build(session, exe, compiler.path, compiler.kind === 'gcc' ? '-std=c17' : '-std=c++17',
-      encoding === 'gbk' ? 'GBK' : 'UTF-8', env)
+      encoding === 'gbk' ? 'GBK' : 'UTF-8', bridge, env)
     if (session.result) return
 
     const gdb = new GdbMi(gdbPath, exe, path.dirname(source), { ...env, ANVIL_DEBUG_STDIO: session.console.name },

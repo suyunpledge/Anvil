@@ -1,4 +1,6 @@
 import fs from 'node:fs'
+import { isUtf8 } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { FsEntry, ReadResult, WorkspaceFile, WorkspaceMatch, WorkspaceResults } from '../shared/types'
 
@@ -30,24 +32,33 @@ export async function listDir(dir: string): Promise<FsEntry[]> {
 }
 
 function decodeBuffer(buf: Buffer): ReadResult {
-  const utf8 = new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf)
-  // 严格校验：合法 UTF-8 解码应能无损往返
-  const roundTrip = Buffer.from(utf8, 'utf-8')
-  if (roundTrip.equals(buf)) return { text: utf8, encoding: 'utf-8' }
-  try {
-    const gbk = new TextDecoder('gbk').decode(buf)
-    if (!gbk.includes('\uFFFD')) return { text: gbk, encoding: 'gbk' }
-  } catch {
-    /* Chromium 不支持 gbk 时走 latin1 */
-  }
-  return { text: utf8, encoding: 'utf-8' }
+  // Native UTF-8 validation avoids a second full-size buffer, preserving a leading BOM.
+  if (isUtf8(buf)) return { text: buf.toString('utf8'), encoding: 'utf-8' }
+  return decodeLegacy(buf)
 }
 
-export async function readFileSmart(p: string): Promise<ReadResult> {
+function decodeLegacy(buf: Buffer): ReadResult {
+  try {
+    const gbk = new TextDecoder('gbk', { fatal: true }).decode(buf)
+    if (!gbk.includes('\uFFFD')) return { text: gbk, encoding: 'gbk' }
+  } catch { /* 非法 GBK 按原来的 UTF-8 替换字符显示 */ }
+  return { text: buf.toString('utf8'), encoding: 'utf-8' }
+}
+
+async function sourceBytes(p: string) {
   await writes.get(fileKey(p))
   const canonicalPath = await fs.promises.realpath(p)
   await writes.get(fileKey(canonicalPath))
-  const buf = await fs.promises.readFile(canonicalPath)
+  return { buf: await fs.promises.readFile(canonicalPath), canonicalPath }
+}
+
+export async function sourceEncoding(p: string): Promise<ReadResult['encoding']> {
+  const { buf } = await sourceBytes(p)
+  return isUtf8(buf) ? 'utf-8' : decodeLegacy(buf).encoding
+}
+
+export async function readFileSmart(p: string): Promise<ReadResult> {
+  const { buf, canonicalPath } = await sourceBytes(p)
   return { ...decodeBuffer(buf), canonicalPath }
 }
 
@@ -55,6 +66,20 @@ export async function writeFileSmart(p: string, text: string): Promise<void> {
   // v1 统一写 UTF-8：运行控制台也按 UTF-8 解码，与 GCC 默认 exec-charset 一致。
   // 原文件是 GBK 时首编译后即完成迁移；中文内容在 UTF-8 下无损。
   await withFileWrite(p, () => fs.promises.writeFile(p, text, 'utf-8'))
+}
+
+// Both Agent journals and approved edits flush before the same-directory rename.
+export async function atomicWrite(file: string, content: string, mode: number, check?: () => Promise<void>): Promise<void> {
+  const temp = path.join(path.dirname(file), '.anvil-' + randomUUID() + '.tmp')
+  const handle = await fs.promises.open(temp, 'wx', mode)
+  try {
+    try { await handle.writeFile(content); await handle.sync() } finally { await handle.close() }
+    await check?.()
+    await fs.promises.rename(temp, file)
+  } catch (error) {
+    await fs.promises.unlink(temp).catch(() => {})
+    throw error
+  }
 }
 
 export async function withFileWrite(p: string, write: () => Promise<void>): Promise<void> {

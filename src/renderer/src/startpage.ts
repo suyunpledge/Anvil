@@ -19,23 +19,31 @@ interface Template {
 const TEMPLATES: Template[] = [
   {
     id: 'c', title: 'C 控制台程序', desc: '最经典的入门：printf 输出、scanf 读入', badge: 'main.c', file: 'main.c', defaultName: 'HelloC',
-    body: '#include <stdio.h>\n\nint main(void) {\n    printf("你好，Anvil！\\n");\n\n    // TODO: 在这里写你的代码，按 F5 运行\n    int a, b;\n    printf("输入两个整数：");\n    scanf("%d %d", &a, &b);\n    printf("它们的和是 %d\\n", a + b);\n    return 0;\n}\n'
+    body: '#include <stdio.h>\n\nint main(void) {\n    printf("你好，Alcor！\\n");\n\n    // TODO: 在这里写你的代码，按 F5 运行\n    int a, b;\n    printf("输入两个整数：");\n    scanf("%d %d", &a, &b);\n    printf("它们的和是 %d\\n", a + b);\n    return 0;\n}\n'
   },
   {
     id: 'cpp', title: 'C++ 控制台程序', desc: 'iostream 输入输出，适合算法和课程作业', badge: 'main.cpp', file: 'main.cpp', defaultName: 'HelloCpp',
-    body: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "你好，Anvil！" << endl;\n\n    // TODO: 在这里写你的代码，按 F5 运行\n    int a, b;\n    cout << "输入两个整数：";\n    cin >> a >> b;\n    cout << "它们的和是 " << a + b << endl;\n    return 0;\n}\n'
+    body: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "你好，Alcor！" << endl;\n\n    // TODO: 在这里写你的代码，按 F5 运行\n    int a, b;\n    cout << "输入两个整数：";\n    cin >> a >> b;\n    cout << "它们的和是 " << a + b << endl;\n    return 0;\n}\n'
   },
   {
     id: 'python', title: 'Python 程序', desc: '语法最友好，适合入门和小工具', badge: 'main.py', file: 'main.py', defaultName: 'HelloPython',
-    body: 'def main():\n    print("你好，Anvil！")\n\n    # TODO: 在这里写你的代码，按 F5 运行\n    name = input("你叫什么名字？")\n    print(f"很高兴认识你，{name}！")\n\n\nif __name__ == "__main__":\n    main()\n'
+    body: 'def main():\n    print("你好，Alcor！")\n\n    # TODO: 在这里写你的代码，按 F5 运行\n    name = input("你叫什么名字？")\n    print(f"很高兴认识你，{name}！")\n\n\nif __name__ == "__main__":\n    main()\n'
   },
   {
     id: 'java', title: 'Java 程序', desc: '面向对象入门，类名需与文件名 Main 一致', badge: 'Main.java', file: 'Main.java', defaultName: 'HelloJava',
-    body: 'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("你好，Anvil！");\n\n        // TODO: 在这里写你的代码，按 F5 运行\n        Scanner sc = new Scanner(System.in);\n        System.out.print("输入两个整数：");\n        int a = sc.nextInt(), b = sc.nextInt();\n        System.out.println("它们的和是 " + (a + b));\n    }\n}\n'
+    body: 'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("你好，Alcor！");\n\n        // TODO: 在这里写你的代码，按 F5 运行\n        Scanner sc = new Scanner(System.in);\n        System.out.print("输入两个整数：");\n        int a = sc.nextInt(), b = sc.nextInt();\n        System.out.println("它们的和是 " + (a + b));\n    }\n}\n'
   },
   {
     id: 'js', title: 'JavaScript（Node.js）', desc: '网页同款语言，在本机直接运行', badge: 'main.js', file: 'main.js', defaultName: 'HelloJS',
-    body: '// 你好，Anvil！按 F5 运行\nfunction greet(name) {\n  return `你好，${name}！`\n}\n\nconsole.log(greet("Anvil"))\n\n// TODO: 在这里写你的代码\n'
+    body: '// 你好，Alcor！按 F5 运行\nfunction greet(name) {\n  return `你好，${name}！`\n}\n\nconsole.log(greet("Alcor"))\n\n// TODO: 在这里写你的代码\n'
+  },
+  {
+    id: 'ts', title: 'TypeScript 程序', desc: '带静态类型检查的现代 JavaScript，内置直接运行', badge: 'main.ts', file: 'main.ts', defaultName: 'HelloTS',
+    body: 'interface User {\n  name: string\n  role: string\n}\n\nfunction welcome(user: User): string {\n  return `你好，${user.name}（${user.role}）！`\n}\n\nconsole.log(welcome({ name: "Alcor", role: "开发者" }))\n'
+  },
+  {
+    id: 'web', title: 'HTML / CSS / JS 网页', desc: '单页前端原型，支持右侧实时分屏预览（Ctrl+Shift+V）', badge: 'index.html', file: 'index.html', defaultName: 'HelloWeb',
+    body: '<!doctype html>\n<html lang="zh-CN">\n<head>\n  <meta charset="UTF-8" />\n  <title>Alcor 网页示例</title>\n  <style>\n    body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #0f172a; color: #e2e8f0; }\n    .card { padding: 28px 36px; border-radius: 16px; background: #1e293b; border: 1px solid #334155; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.35); }\n    button { margin-top: 14px; padding: 8px 18px; border: 0; border-radius: 8px; background: #38bdf8; color: #082f49; font-weight: 700; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>你好，Alcor！</h1>\n    <p id="msg">点击按钮测试交互，按 Ctrl+Shift+V 开启实时预览。</p>\n    <button onclick="document.getElementById(\'msg\').textContent = \'交互正常 · \' + new Date().toLocaleTimeString()">点我一下</button>\n  </div>\n</body>\n</html>\n'
   }
 ]
 

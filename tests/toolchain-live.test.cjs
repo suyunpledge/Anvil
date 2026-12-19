@@ -11,8 +11,15 @@ const esbuild = require('esbuild')
 const root = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'anvil-toolchains-'))
 esbuild.buildSync({ entryPoints: ['runner', 'toolchains', 'term-host', 'output-buffer', 'debug-host'].map(name => path.join(__dirname, '../src/main', name + '.ts')),
   outdir: root, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], logLevel: 'silent' })
+const packaged = process.env.ANVIL_TEST_RESOURCES
+if (packaged) {
+  delete process.env.ANVIL_CCACHE
+  process.resourcesPath = path.resolve(packaged)
+  process.env.PATH = [path.join(process.env.SystemRoot, 'System32'), process.env.SystemRoot].join(';')
+  for (const name of ['JAVA_HOME', 'KOTLIN_HOME', 'PYTHONHOME', 'VIRTUAL_ENV', 'PYTHONPATH', 'NODE_PATH']) delete process.env[name]
+}
 const originalLoad = Module._load
-Module._load = function (name, ...args) { return name === 'electron' ? { app: { getPath: () => root, getAppPath: () => path.resolve(__dirname, '..') } } : originalLoad.call(this, name, ...args) }
+Module._load = function (name, ...args) { return name === 'electron' ? { app: { isPackaged: !!packaged, getPath: () => root, getAppPath: () => path.resolve(__dirname, '..') } } : originalLoad.call(this, name, ...args) }
 const runner = require(path.join(root, 'runner.js'))
 const debuggerHost = require(path.join(root, 'debug-host.js'))
 const tools = require(path.join(root, 'toolchains.js'))
@@ -155,10 +162,24 @@ test('verification compares only stdout, closes stdin, and reports failures befo
   assert.equal((await check(echo, '', '')).passed, true)
 })
 
-test('discovers all seven configured language toolchains', async () => {
+test('discovers all seven configured language toolchains', async t => {
+  const probes = []
+  if (packaged) t.mock.method(require('node:child_process'), 'spawn', (...args) => {
+    probes.push(path.basename(args[0]))
+    return spawn(...args)
+  })
+  const start = performance.now()
   const found = await runner.detectCompilers(true)
   for (const kind of ['python', 'gcc', 'g++', 'java', 'node', 'typescript', 'kotlin']) assert.ok(found.some(tool => tool.kind === kind), `missing ${kind}`)
   assert.ok(found.find(tool => tool.kind === 'java').runtimePath)
+  if (packaged) {
+    for (const tool of found) {
+      assert.ok(tool.path.startsWith(path.join(process.resourcesPath, 'runtime') + path.sep), tool.path)
+      if (tool.runtimePath) assert.ok(tool.runtimePath.startsWith(path.join(process.resourcesPath, 'runtime') + path.sep))
+    }
+    assert.deepEqual(probes, [], 'version discovery must not launch compilers or a JVM')
+    t.diagnostic('packaged tool discovery ' + (performance.now() - start).toFixed(1) + ' ms')
+  }
 })
 
 test('real C17 accepts input after an unbuffered Chinese prompt; warnings survive successful compilation', async () => {
@@ -178,6 +199,109 @@ test('real C++17 supports modern syntax, input, spaces and Unicode output', asyn
   const result = await run(file, '输入:', '1')
   assert.equal(result.exit.code, 0, result.err)
   assert.match(result.out, /答案=43/)
+})
+
+test('packaged GCC preserves Chinese GBK source bytes and handles a warm rerun', { skip: !packaged }, async () => {
+  const dir = await project('GBK 源码')
+  const file = path.join(dir, '原样.c')
+  const source = Buffer.concat([Buffer.from('#include <stdio.h>\nint main(void){puts("'), Buffer.from([0xd6,0xd0,0xce,0xc4]), Buffer.from('");}\n')])
+  await fs.writeFile(file, source)
+  for (let i = 0; i < 2; i++) {
+    const result = await run(file, null, null, { input: '', expected: '中文' })
+    assert.ok(result.exit.verdict.passed, JSON.stringify(result))
+  }
+  assert.deepEqual(await fs.readFile(file), source)
+})
+
+test('bundled C++ cache tracks changed, removed and newly visible headers', { skip: !packaged }, async t => {
+  const dir = await project('中文 头文件')
+  const file = path.join(dir, 'main.cpp')
+  const header = path.join(dir, 'dynamic.hpp')
+  const source = '#include <iostream>\n#if __has_include("dynamic.hpp")\n#include "dynamic.hpp"\n#else\n#define VALUE 10\n#endif\nint main(){std::cout<<VALUE<<std::endl;}\n'
+  await fs.writeFile(file, source)
+  const calls = []
+  t.mock.method(require('node:child_process'), 'spawn', (cmd, args, options) => {
+    if (path.basename(cmd) === 'ccache.exe') {
+      calls.push(options.env.CCACHE_DIR)
+      assert.equal(options.env.CCACHE_DIR, path.join(root, 'build', 'ccache'))
+      assert.equal(options.env.CCACHE_REMOTE_STORAGE, undefined)
+    }
+    return spawn(cmd, args, options)
+  })
+  const times = []
+  const check = async expected => {
+    const start = performance.now()
+    const result = await run(file, null, null, { input: '', expected })
+    times.push(Math.round(performance.now() - start))
+    assert.equal(result.exit.verdict?.passed, true, JSON.stringify(result))
+    assert.doesNotMatch(result.err, /缓存不可用/)
+  }
+  await check('10'); await check('10')
+  await fs.writeFile(header, '#define VALUE 11\n')
+  await check('11')
+  await fs.writeFile(header, '#define VALUE 12\n')
+  await check('12'); await check('12')
+  await fs.unlink(header)
+  await check('10')
+  await fs.writeFile(file, source.replace('VALUE 10', 'VALUE 13'))
+  await check('13')
+  assert.equal(calls.length, 7)
+  const stats = require('node:child_process').execFileSync(path.join(process.resourcesPath, 'runtime/bin/ccache.exe'),
+    ['-d', calls[0], '--print-stats'], { encoding: 'utf8', windowsHide: true })
+  assert.ok(Number(stats.match(/^preprocessed_cache_hit\s+(\d+)/m)?.[1]) >= 2, stats)
+  t.diagnostic('C++ compile + execute ms ' + times.join(', '))
+})
+
+// Opt-in comparison on the same packaged GCC, source, C++ options and machine.
+// Avoid a timing threshold: other applications and the Windows scanner affect wall time.
+if (process.env.ANVIL_BENCH_NATIVE === '1') test('native cache benchmark', async t => {
+  assert.ok(packaged, 'Set ANVIL_TEST_RESOURCES to the packaged resources directory')
+  const sample = process.env.ANVIL_BENCH_SAMPLE || 'cpp'
+  const sources = {
+    c: '#include <stdio.h>\nint main(void){int r,g,b; if(scanf("%d%d%d",&r,&g,&b)!=3)return 2; printf("%d\\n",(30*r+59*g+11*b)/100);}\n',
+    cpp: '#include <iostream>\nint main(){int r,g,b; std::cin>>r>>g>>b; std::cout<<(30*r+59*g+11*b)/100<<std::endl;}\n',
+    stl: ['#include <iostream>', '#include <vector>', '#include <map>', '#include <algorithm>', '#include <numeric>',
+      'int main(){std::vector<int> values(3); for(auto& x:values)std::cin>>x; std::sort(values.begin(),values.end());',
+      'std::map<int,int> weights={{0,30},{1,59},{2,11}}; int k=0; std::cout<<std::accumulate(values.begin(),values.end(),0,',
+      '[&](int sum,int v){return sum+v*weights.at(k++);})/100<<std::endl;}'].join('\n')
+  }
+  assert.ok(Object.hasOwn(sources, sample))
+  const file = path.join(await project('基准 ' + sample), sample === 'c' ? 'rgb.c' : 'rgb.cpp')
+  await fs.writeFile(file, sources[sample])
+  const saved = process.env.ANVIL_CCACHE
+  const times = { direct: [], cached: [] }
+  const tools = await runner.detectCompilers(true)
+  assert.ok(tools.find(tool => tool.kind === (sample === 'c' ? 'gcc' : 'g++'))?.path.startsWith(path.join(process.resourcesPath, 'runtime') + path.sep))
+  let uses = 0
+  const phases = []
+  t.mock.method(require('node:child_process'), 'spawn', (cmd, ...args) => {
+    if (path.basename(cmd) === 'ccache.exe') uses++
+    const start = performance.now()
+    const child = spawn(cmd, ...args)
+    child.once('close', () => phases.push(path.basename(cmd) + '=' + Math.round(performance.now() - start)))
+    return child
+  })
+  try {
+    for (let i = 0; i < 6; i++) {
+      for (const mode of i % 2 ? ['cached', 'direct'] : ['direct', 'cached']) {
+        process.env.ANVIL_CCACHE = mode === 'direct' ? '0' : '1'
+        const start = performance.now()
+        const result = await run(file, null, null, { input: '10 20 30\n', expected: '18' })
+        times[mode].push(Math.round(performance.now() - start))
+        t.diagnostic(mode + ' ' + i + ' time per process (ms) ' + phases.splice(0).join(' '))
+        assert.equal(result.exit.verdict?.passed, true, JSON.stringify(result))
+        assert.doesNotMatch(result.err, /缓存不可用/)
+      }
+    }
+    assert.equal(uses, 6)
+    for (const [mode, samples] of Object.entries(times)) {
+      const median = samples.slice(1).sort((a,b) => a-b)[2]
+      t.diagnostic(mode + ' compile + run (ms) ' + samples.join(', ') + ' | median excluding first ' + median)
+    }
+  } finally {
+    if (saved === undefined) delete process.env.ANVIL_CCACHE
+    else process.env.ANVIL_CCACHE = saved
+  }
 })
 
 test('real Java compiles a package and dependent source with the matched JDK', async () => {
@@ -281,15 +405,63 @@ test('real terminal exposes Kotlin, Node, TypeScript, Java and GCC', async () =>
   let output = ''
   terminal.bindWindow({ isDestroyed: () => false, webContents: { send: (_channel, event) => { output += event.data } } })
   const session = await terminal.startTerm(dir)
-  assert.equal(terminal.writeTerm(session.sid, 'javac -version\r\ngcc --version\r\nnode --version\r\ntsc --version\r\ntsx --version\r\nkotlinc -version\r\necho ANVIL_TERMINAL_DONE\r\n'), true)
-  for (let i = 0; i < 500 && !output.includes('ANVIL_TERMINAL_DONE'); i++) await delay(20)
-  assert.match(output, /kotlinc-jvm \d/)
-  assert.match(output, /tsx v?\d/)
-  assert.match(output, /Version \d+\.\d+/i)
-  assert.match(output, /javac \d/)
-  assert.match(output, /gcc.*\d/s)
-  terminal.killTerm(session.sid)
+  try {
+    assert.equal(terminal.writeTerm(session.sid, 'javac -version\r\ngcc --version\r\nnode --version\r\ntsc --version\r\ntsx --version\r\nkotlinc -version\r\necho ANVIL_TERMINAL_DONE\r\n'), true)
+    const end = Date.now() + 30000
+    while (Date.now() < end && !output.includes('ANVIL_TERMINAL_DONE')) await delay(30)
+    assert.ok(output.includes('ANVIL_TERMINAL_DONE'), output)
+    assert.match(output, /kotlinc-jvm \d/)
+    assert.match(output, /tsx v?\d/)
+    assert.match(output, /Version \d+\.\d+/i)
+    assert.match(output, /javac \d/)
+    assert.match(output, /gcc.*\d/s)
+  } finally { terminal.killTerm(session.sid); terminal.bindWindow(null) }
   assert.equal(terminal.termAlive(session.sid), false)
+})
+
+test('standalone gcc and g++ link an executable when the manifest path contains spaces', { skip: !packaged }, async () => {
+  const dir = await project('终端链接 Anvil IDE')
+  const manifest = require('../src/shared/runtime-layout.json').winLinker[1]
+  await fs.copyFile(path.join(process.resourcesPath, 'runtime', manifest), path.join(dir, 'default-manifest.o'))
+  // Send the quoted path through the same stdin pipe as the IDE. Passing a quoted
+  // command as a cmd /c argument via execFile adds a second layer of escaping.
+  let output = ''
+  const session = await terminal.startTerm(dir)
+  terminal.bindWindow({ isDestroyed: () => false, webContents: { send: (_channel, event) => {
+    if (event.sid === session.sid) output += event.data
+  } } })
+  try {
+    for (const [compiler, suffix] of [['gcc','c'], ['g++','cpp']]) {
+      await fs.writeFile(path.join(dir, 'prog.' + suffix), '#include <stdio.h>\nint main(void){puts("sample-' + suffix + '-ok");return 0;}\n')
+      output = ''
+      const prefix = compiler + ' -B"%CD%/" '
+      const exe = 'probe-' + suffix + '.exe'
+      const commands = [prefix + '-print-file-name=default-manifest.o',
+        prefix + 'prog.' + suffix + ' -o ' + exe + ' && ' + exe + ' && objdump -h ' + exe,
+        'echo ANVIL_LINK_DONE_' + suffix, '']
+      assert.ok(terminal.writeTerm(session.sid, commands.join('\r\n')))
+      const end = Date.now() + 30000
+      while (Date.now() < end && !output.includes('ANVIL_LINK_DONE_' + suffix)) await delay(30)
+      assert.ok(output.includes('ANVIL_LINK_DONE_' + suffix), output)
+      assert.ok(output.includes('Anvil IDE/default-manifest.o'), output)
+      assert.ok(output.includes('sample-' + suffix + '-ok'), output)
+      assert.match(output, /\s\.rsrc\s/)
+    }
+  } finally { terminal.killTerm(session.sid); terminal.bindWindow(null) }
+})
+
+test('standalone tsc emits runnable JS and npm and pip work without host tools', { skip: !packaged }, async () => {
+  const dir = await project('命令行 编译')
+  const env = { ...await tools.toolEnvironment(dir), npm_config_offline: 'true', npm_config_update_notifier: 'false', npm_config_cache: path.join(dir, 'npm-cache') }
+  const execute = require('node:util').promisify(require('node:child_process').execFile)
+  const command = text => execute(process.env.ComSpec, ['/d', '/q', '/c', text], { cwd: dir, env, windowsHide: true, timeout: 30000 })
+  await fs.writeFile(path.join(dir, 'main.ts'), 'const answer: number = 42; console.log(answer)\n')
+  await command('tsc main.ts --strict --target ES2022 --module commonjs --outDir build')
+  assert.equal((await command('node build/main.js')).stdout.trim(), '42')
+  assert.match((await command('npm --version')).stdout, /\d+\.\d+\.\d+/)
+  assert.match((await command('pip --version')).stdout, /pip \d+/)
+  await fs.writeFile(path.join(dir, 'main.ts'), 'const x: number = "bad"\n')
+  await assert.rejects(command('tsc main.ts --noEmit --strict'), error => /TS2322/.test(error.stdout))
 })
 
 test('output batching preserves order and flushes the last partial line', () => {

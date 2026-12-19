@@ -1,0 +1,42 @@
+{
+  "gcc": [
+    "mingw64/bin/gcc.exe",
+    "mingw64/bin/ld.exe",
+    "mingw64/bin/as.exe",
+    "mingw64/bin/libgcc_s_seh-1.dll",
+    "mingw64/bin/libwinpthread-1.dll",
+    "mingw64/libexec/gcc/x86_64-w64-mingw32/16.2.0/collect2.exe",
+    "mingw64/libexec/gcc/x86_64-w64-mingw32/16.2.0/cc1.exe"
+  ],
+  "g++": [
+    "mingw64/bin/g++.exe",
+    "mingw64/bin/ld.exe",
+    "mingw64/bin/as.exe",
+    "mingw64/bin/libstdc++-6.dll",
+    "mingw64/bin/libgcc_s_seh-1.dll",
+    "mingw64/bin/libwinpthread-1.dll",
+    "mingw64/libexec/gcc/x86_64-w64-mingw32/16.2.0/collect2.exe",
+    "mingw64/libexec/gcc/x86_64-w64-mingw32/16.2.0/cc1plus.exe"
+  ],
+  "python": ["python/python.exe", "python/python315.dll", "python/Lib/os.py"],
+  "node": ["bin/node.exe", "bin/npm.cmd", "bin/node_modules/npm/bin/npm-cli.js"],
+  "java": ["jdk/bin/javac.exe", "jdk/bin/java.exe", "jdk/lib/modules", "jdk/bin/server/jvm.dll"],
+  "kotlin": ["kotlinc/lib/kotlin-compiler.jar", "kotlinc/lib/kotlin-stdlib.jar", "kotlinc/bin/kotlinc.bat"],
+  "typescript": [
+    "node_modules/tsx/dist/cli.mjs",
+    "node_modules/@esbuild/win32-x64/esbuild.exe",
+    "node_modules/@typescript/typescript-win32-x64/lib/tsc.exe",
+    "bin/tsc.cmd",
+    "bin/tsx.cmd",
+    "node_modules/@typescript/typescript-win32-x64/lib/lib.d.ts",
+    "node_modules/esbuild/lib/main.js"
+  ],
+  "gdb": ["mingw64/bin/gdb.exe"],
+  "winLinker": [
+    "mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/specs",
+    "mingw64/x86_64-w64-mingw32/lib/default-manifest.o"
+  ],
+  "ccache": ["bin/ccache.exe", "bin/ccache.conf"],
+  "runBridge": ["native/run-stdio.o"],
+  "debugBridge": ["native/debug-stdio.o"]
+}

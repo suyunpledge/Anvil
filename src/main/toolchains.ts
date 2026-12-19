@@ -7,6 +7,7 @@ import { languageKind } from '../shared/languages'
 export { languageKind } from '../shared/languages'
 import type { CompilerInfo } from '../shared/types'
 import { stopProcess } from './process-host'
+import { isBundled, nativeTool, readBundle } from './bundled-runtime'
 
 const suffix = process.platform === 'win32' ? '.exe' : ''
 const known = ['C:/Users/Public/mingw64/bin', 'C:/MinGW/bin', 'C:/mingw64/bin', 'C:/msys64/ucrt64/bin', 'C:/TDM-GCC-64/bin']
@@ -63,9 +64,11 @@ export function detectCompilers(force = false): Promise<CompilerInfo[]> {
 
 async function discover(): Promise<CompilerInfo[]> {
   const pathDirs = (process.env.PATH || '').split(path.delimiter).map(dir => dir.trim().replace(/^"|"$/g, '')).filter(Boolean)
-  const jdks = await javaBins()
-  const pythonDirs = await children(path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData/Local'), 'Programs/Python'))
+  const bundled = await readBundle()
+  const jdks = bundled.java ? [] : await javaBins()
+  const pythonDirs = bundled.python ? [] : await children(path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData/Local'), 'Programs/Python'))
   async function find(kind: CompilerInfo['kind'], names: string[], dirs: string[]): Promise<CompilerInfo | null> {
+    if (bundled[kind]) return bundled[kind]!
     const candidates = [...new Set(dirs.flatMap(dir => names.map(name => path.resolve(dir, name + suffix))))]
     for (const exe of candidates) {
       if (closed || !await exists(exe)) continue
@@ -87,8 +90,8 @@ async function discover(): Promise<CompilerInfo[]> {
       path.join(process.env.ProgramFiles || 'C:/Program Files', 'nodejs')]), find('java', ['javac'], [...jdks.slice(0, process.env.JAVA_HOME ? 1 : 0), ...pathDirs, ...jdks])
   ])
   const [kotlin, typescript] = await Promise.all([
-    java?.runtimePath ? findKotlin(java.runtimePath, pathDirs) : null,
-    node ? findTypeScript(node.path) : null
+    bundled.kotlin ?? (java?.runtimePath ? findKotlin(java.runtimePath, pathDirs) : null),
+    bundled.typescript ?? (node ? findTypeScript(node.path) : null)
   ])
   return [gcc, cpp, python, node, java, kotlin, typescript].filter((tool): tool is CompilerInfo => tool !== null)
 }
@@ -103,7 +106,7 @@ async function findKotlin(java: string, pathDirs: string[]): Promise<CompilerInf
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData/Local')
   const installed = await children(path.join(local, 'AnvilIDE/toolchains/kotlin'))
   installed.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-  const homes = [process.env.KOTLIN_HOME, ...pathDirs.map(dir => path.dirname(dir)),
+  const homes = [app.isPackaged ? path.join(process.resourcesPath, 'runtime/kotlinc') : '', process.env.KOTLIN_HOME, ...pathDirs.map(dir => path.dirname(dir)),
     ...installed.map(dir => path.join(dir, 'kotlinc'))]
   for (const home of new Set(homes)) {
     if (!home) continue
@@ -164,6 +167,8 @@ export async function resolveCompiler(file: string): Promise<CompilerInfo | null
 }
 
 export async function resolveGdb(compiler: CompilerInfo): Promise<string | null> {
+  const bundled = nativeTool(compiler, 'gdb')
+  if (bundled && await exists(bundled)) return bundled
   const pathDirs = (process.env.PATH || '').split(path.delimiter).map(dir => dir.trim().replace(/^"|"$/g, '')).filter(Boolean)
   for (const dir of new Set([path.dirname(compiler.path), ...pathDirs, ...known])) {
     const exe = path.resolve(dir, 'gdb' + suffix)
@@ -185,6 +190,13 @@ export async function toolEnvironment(directory: string, selected?: CompilerInfo
     env.VIRTUAL_ENV = path.dirname(path.dirname(python))
     delete env.PYTHONHOME
   }
+  const interpreter = tools.find(tool => tool.kind === 'python')
+  if (interpreter && isBundled(interpreter)) {
+    delete env.PYTHONHOME
+    if (!env.VIRTUAL_ENV || !python || python === interpreter.path) delete env.VIRTUAL_ENV
+  }
+  const kotlin = tools.find(tool => tool.kind === 'kotlin')
+  if (kotlin) env.KOTLIN_HOME = path.dirname(path.dirname(kotlin.path))
   const java = tools.find(tool => tool.kind === 'java')
   if (java) env.JAVA_HOME = path.dirname(path.dirname(java.path))
   return env

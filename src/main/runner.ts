@@ -5,7 +5,8 @@ import { StringDecoder } from 'node:string_decoder'
 import { app } from 'electron'
 import type { CompilerInfo, OutChunk, ExitInfo, RunStartResult, RunCase } from '../shared/types'
 import { stopProcess } from './process-host'
-import { readFileSmart } from './fs-service'
+import { sourceEncoding } from './fs-service'
+import { nativeSteps, stdioBridge, type CompileStep } from './native-build'
 import { compareOutput } from './run-verdict'
 import { OutputBuffer } from './output-buffer'
 import { kotlinArgs, languageKind, resolveCompiler, toolEnvironment, shutdownToolchains } from './toolchains'
@@ -117,45 +118,66 @@ export async function startRun(file: string, emit: Emit,
       finish(code, signal || undefined)
     })
   }
-  const compile = (cmd: string, args: string[], launch: () => void) => {
-    if (session.cancelled || stopping) { finish(null, 'SIGTERM'); return }
+  const compile = (steps: CompileStep[], launch: () => void) => {
     session.phase = 'compile'
-    const proc = spawn(cmd, args, { cwd: path.dirname(file), windowsHide: true,
-      shell: false, stdio: ['ignore', 'pipe', 'pipe'], env })
-    session.proc = proc
-    const stdout = new StringDecoder('utf8'), stderr = new StringDecoder('utf8')
-    let diagnostics = '', truncated = false, timedOut = false
-    const capture = (text: string) => {
-      if (diagnostics.length + text.length > 1024 * 1024) truncated = true
-      diagnostics = (diagnostics + text).slice(-1024 * 1024)
-    }
-    proc.stdout?.on('data', data => capture(stdout.write(data)))
-    proc.stderr?.on('data', data => capture(stderr.write(data)))
     const requested = Number(process.env.ANVIL_COMPILE_TIMEOUT_MS || 60000)
     const timeout = Number.isFinite(requested) && requested > 0 ? Math.min(requested, 600000) : 60000
-    const timer = setTimeout(() => {
-      timedOut = true
-      output.write('stderr', `[编译超时] 已超过 ${timeout / 1000} 秒，正在停止编译进程。\n`)
-      stopProcess(proc)
-    }, timeout)
-    proc.on('error', error => {
-      clearTimeout(timer)
-      output.write('stderr', `[编译器启动失败] ${String(error)}\n`)
-      finish(-1)
-    })
-    proc.on('close', code => {
-      clearTimeout(timer)
+    const deadline = Date.now() + timeout
+    const advance = (step?: CompileStep): void => {
       if (finished) return
-      capture(stdout.end() + stderr.end())
-      if (truncated) output.write('stderr', '[诊断输出超过 1 MiB，仅保留末尾]\n')
-      if (compiler.kind === 'java') diagnostics = diagnostics.replace(/^(.*\.java):(\d+): (error|warning):/gm, '$1:$2:1: $3:')
-      // 编译成功时也保留警告，沿用前端现有的 file:line:column 格式。
-      if (diagnostics) output.write('stderr', diagnostics)
-      output.flush()
-      if (session.cancelled || stopping || timedOut) { finish(null, timedOut ? 'TIMEOUT' : 'SIGTERM'); return }
-      if (code === 0) { output.write('stdout', '[编译成功，开始运行]\n'); launch() }
-      else { if (!diagnostics) output.write('stderr', '[编译失败，编译器未返回诊断]\n'); finish(code) }
-    })
+      if (session.cancelled || stopping) { finish(null, 'SIGTERM'); return }
+      if (!step) { output.write('stdout', '[编译成功，开始运行]\n'); launch(); return }
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) { output.write('stderr', '[编译超时]\n'); finish(null, 'TIMEOUT'); return }
+      const unavailable = (error: unknown) => {
+        if (session.cancelled || stopping) { finish(null, 'SIGTERM'); return }
+        if (step.fallback) {
+          output.write('stderr', '[编译缓存不可用，已切换到直接编译]\n')
+          advance(step.fallback)
+        } else {
+          output.write('stderr', `[编译器启动失败] ${String(error)}\n`)
+          finish(-1)
+        }
+      }
+      let proc: ChildProcess
+      try {
+        proc = spawn(step.cmd, step.args, { cwd: path.dirname(file), windowsHide: true,
+          shell: false, stdio: ['ignore', 'pipe', 'pipe'], env: step.env ?? env })
+      } catch (error) { unavailable(error); return }
+      session.proc = proc
+      const stdout = new StringDecoder('utf8'), stderr = new StringDecoder('utf8')
+      let diagnostics = '', truncated = false, timedOut = false
+      const capture = (text: string) => {
+        if (diagnostics.length + text.length > 1024 * 1024) truncated = true
+        diagnostics = (diagnostics + text).slice(-1024 * 1024)
+      }
+      proc.stdout?.on('data', data => capture(stdout.write(data)))
+      proc.stderr?.on('data', data => capture(stderr.write(data)))
+      const timer = setTimeout(() => {
+        timedOut = true
+        output.write('stderr', `[编译超时] 已超过 ${timeout / 1000} 秒，正在停止编译进程。\n`)
+        stopProcess(proc)
+      }, remaining)
+      proc.once('error', error => {
+        clearTimeout(timer)
+        if (!finished && proc === session.proc && !timedOut) unavailable(error)
+      })
+      proc.once('close', code => {
+        clearTimeout(timer)
+        if (finished || session.proc !== proc) return
+        capture(stdout.end() + stderr.end())
+        if (session.cancelled || stopping || timedOut) { finish(null, timedOut ? 'TIMEOUT' : 'SIGTERM'); return }
+        // Retry only a cache infrastructure failure. Compiler errors must never trigger a second build.
+        if (code !== 0 && step.fallback && /^ccache(?:\.exe)?: error:/im.test(diagnostics)) { unavailable(diagnostics); return }
+        if (truncated) output.write('stderr', '[诊断输出超过 1 MiB，仅保留末尾]\n')
+        if (compiler.kind === 'java') diagnostics = diagnostics.replace(/^(.*\.java):(\d+): (error|warning):/gm, '$1:$2:1: $3:')
+        if (diagnostics) output.write('stderr', diagnostics)
+        output.flush()
+        if (code === 0) advance(steps.shift())
+        else { if (!diagnostics) output.write('stderr', '[编译失败，编译器未返回诊断]\n'); finish(code) }
+      })
+    }
+    advance(steps.shift())
   }
   const prepare = async () => {
     try {
@@ -176,7 +198,7 @@ export async function startRun(file: string, emit: Emit,
       if (compiler.kind === 'kotlin') {
         const jar = path.join(buildDir, 'program.jar')
         const java = compiler.runtimePath!
-        compile(java, [...kotlinArgs(compiler.path), file, '-include-runtime', '-d', jar], () =>
+        compile([{ cmd: java, args: [...kotlinArgs(compiler.path), file, '-include-runtime', '-d', jar] }], () =>
           run(java, ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-jar', jar]))
       } else if (compiler.kind === 'java') {
         if (!compiler.runtimePath) throw new Error('需要包含 java 与 javac 的完整 JDK')
@@ -190,18 +212,15 @@ export async function startRun(file: string, emit: Emit,
           candidate = path.dirname(candidate)
         }
         sourceRoot = candidate
-        compile(compiler.path, ['-encoding', 'UTF-8', '-g', '-Xlint:all', '-J-Duser.language=en', '-J-Duser.country=US',
-          '-d', buildDir, '-sourcepath', sourceRoot, '-classpath', sourceRoot, file],
+        compile([{ cmd: compiler.path, args: ['-encoding', 'UTF-8', '-g', '-Xlint:all', '-J-Duser.language=en', '-J-Duser.country=US',
+          '-d', buildDir, '-sourcepath', sourceRoot, '-classpath', sourceRoot, file] }],
         () => run(compiler.runtimePath!, ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
           '-classpath', buildDir + path.delimiter + sourceRoot, mainClass]))
       } else {
         const exe = path.join(buildDir, process.platform === 'win32' ? 'program.exe' : 'program')
-        // 独立的小型启动单元，不改用户源码；使 printf 提示在 scanf 前到达管道。
-        const bridge = path.join(buildDir, 'stdio-bridge.c')
-        await fs.writeFile(bridge, '#include <stdio.h>\n__attribute__((constructor)) static void anvil_stdio_init(void) { setvbuf(stdout, NULL, _IONBF, 0); setvbuf(stderr, NULL, _IONBF, 0); }\n')
-        const { encoding } = await readFileSmart(file)
-        compile(compiler.path, [compiler.kind === 'gcc' ? '-std=c17' : '-std=c++17', '-g', '-Wall', '-Wextra',
-          '-fdiagnostics-color=never', '-finput-charset=' + (encoding === 'gbk' ? 'GBK' : 'UTF-8'), '-fexec-charset=UTF-8', file, bridge, '-o', exe], () => run(exe, []))
+        const bridge = await stdioBridge(compiler, 'run', buildDir)
+        const charset = (await sourceEncoding(file)) === 'gbk' ? 'GBK' : 'UTF-8'
+        compile(nativeSteps(compiler, file, charset, bridge, exe, env), () => run(exe, []))
       }
     } catch (error) { output.write('stderr', `[运行准备失败] ${String(error)}\n`); finish(-1) }
   }

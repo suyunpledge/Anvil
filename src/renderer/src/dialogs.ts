@@ -94,7 +94,8 @@ const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
   ]],
   ['窗口', [
     ['Ctrl+B', '显示 / 隐藏侧栏'], ['Ctrl+J', '显示 / 隐藏底部面板'], ['Ctrl+`', '终端'],
-    ['Ctrl+Shift+E', '资源管理器'], ['Ctrl+Shift+M', '问题面板'], ['Ctrl+Shift+A / W', 'AI 助手 / Work 整理'],
+    ['Ctrl+Shift+E', '资源管理器'], ['Ctrl+Shift+G', 'Git 源代码管理'], ['Ctrl+Shift+D', '内置开发工具箱'],
+    ['Ctrl+Shift+V', '实时预览 Markdown / HTML'], ['Ctrl+Shift+M', '问题面板'], ['Ctrl+Shift+A / W', 'AI 助手 / Work 工作台'],
     ['Ctrl+W', '关闭当前标签'], ['Ctrl+Tab', '切换到下一个标签'], ['Ctrl+= / Ctrl+- / Ctrl+0', '放大 / 缩小 / 重置字号']
   ]],
   ['VS 组合键（在编辑器里，先按前一个再按后一个）', [
@@ -150,7 +151,7 @@ export function showAbout(): void {
   dialog.innerHTML = `<div class="about-logo"><i data-ic="brand"></i></div>`
   hydrateIcons(dialog)
   dialog.append(
-    el('h2', '', 'Anvil IDE'),
+    el('h2', '', 'Alcor'),
     el('p', '', '好上手的本地代码编辑器：一键运行、本地 AI 助手、Work 文件整理。'),
     el('p', 'about-dim', '编辑器内核：Monaco（与 VS Code 相同）· 本地模型：Ollama')
   )

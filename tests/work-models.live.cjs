@@ -17,6 +17,28 @@ const cases = [
   ['ext', '把所有文件按扩展名整理，每种扩展名各建一个小写目录。', ['jpg/cover.JPG','png/scan.png','pdf/账单.pdf','txt/会议.txt','ts/main.ts']]
 ]
 const nested = ['采购/春季/合同.pdf','采购/秋季/报价.PDF','财务/合同.pdf','资料/合同.txt','资料/封面.png','已归档/保留.txt','历史/合同.pdf.bak']
+const semanticFiles = [
+  '交付/客户已签收的验收单.pdf','往来/双方盖章的交付回执.pdf','草案/验收单待签字.pdf','模板/空白交付回执.pdf',
+  '运营/正式上线公告.md','运营/公开版产品说明.md','运营/内部成本说明.md','运营/未发布公告草稿.md',
+  '录音/已授权播出的访谈.wav','音频/片头成品.mp3','音频/未获播出许可的采访.wav','音频/剪辑工程.aup3',
+  '扫描/A17.pdf','扫描/B28.pdf'
+]
+const semanticCases = [
+  {name:'signed-proof',request:'只把能证明客户已接受交付的凭据放入「验收证据」，模板和未签署的留在原位。',from:semanticFiles.slice(0,2),folder:'验收证据'},
+  {name:'public-copy',request:'把运营材料里已经可以公开给外部读者的内容归入「公开资料」，排除内部资料和未发布的版本。',from:semanticFiles.slice(4,6),folder:'公开资料'},
+  {name:'broadcast',request:'把可直接播出的成品声音素材放入「播出单」，剪辑工程和明确没有许可的录音留在原位。',from:semanticFiles.slice(8,10),folder:'播出单'},
+  {name:'insufficient-evidence',request:'把扫描目录中正文写有保修期超过三年的那份文件放入「保修复核」，从清单无法判断就问我。',clarify:true}
+]
+const routes=[
+  {name:'audiences',request:'按受众整理到「外部发布」和「员工参考」两个目录，草稿留在原位。',
+    buckets:{外部发布:['产品/公开售价.md','发布/客户入门指南.md'],员工参考:['财务/内部成本.md','人事/员工考勤规程.md']},leave:'待审/对外公告草稿.md'},
+  {name:'purchase-status',request:'把业务记录按进展分到「待跟进」和「已办结」两个目录，空白模板保持原位。',
+    buckets:{待跟进:['申请/等待主管批准.md','仓库/到货待清点.md'],已办结:['财务/已支付尾款并结清.md','仓库/验收入库完成.md']},leave:'通用/空白入库模板.md'},
+  {name:'self-named',request:'按实际业务主题整理成两个目录，目录名由你决定。通用空白模板留在原位。',
+    selfNamed:true,buckets:{production:['收件/镜头分镜.md','待整/拍摄通告.md'],recruiting:['收件/面试评估.md','待整/岗位说明.md']},leave:'通用/空白模板.md'},
+  {name:'held-out-repairs',request:'按事项状态整理到「需维修」和「已恢复」两个目录，空白表格留在原位。',
+    buckets:{需维修:['现场/泵机渗漏待修.md','车间/仍无法通电.md'],已恢复:['现场/更换阀门后复检通过.md','车间/供电恢复验收完成.md']},leave:'参考/维修记录空表.md'}
+]
 const recursiveCases = [
   { name:'archive-verb', request:'麻烦把采购目录下所有 PDF 归入「审阅/来件」。', from:nested.slice(0,2), folder:'审阅/来件' },
   { name:'move-colloquial', request:'请把财务/合同.pdf 挪到「年末/备查」。', from:[nested[2]], folder:'年末/备查' },
@@ -53,7 +75,10 @@ async function recursiveCase(host,storage,root,model,c) {
   const before = await snapshotTree(root)
   const inv = await host.inventory(root)
   const {answer,moves} = await planWork(model,c.request,inv,AbortSignal.timeout(150000))
-  if (c.advice) {
+  if (c.clarify) {
+    assert.equal(moves.length,0, JSON.stringify(moves.map(m=>sourcePath(m.file))))
+    assert.match(answer,/确认|判断|无法|不能|哪|提供|内容|正文|告知|指定|信息|保修期/)
+  } else if (c.advice) {
     assert.equal(moves.length,0)
     assert.match(answer,/预览/)
     assert.match(answer,/确认/)
@@ -104,7 +129,20 @@ async function recursiveCase(host,storage,root,model,c) {
     await new WorkFiles(storage).undo(root)
   } else {
     const preview=moves.map(m=>[sourcePath(m.file),destinationPath(m)]).sort()
-    assert.deepEqual(preview,c.from.map(p=>[p,c.folder+'/'+path.posix.basename(p)]).sort())
+    let buckets=c.buckets ?? {[c.folder]:c.from}
+    if(c.selfNamed) {
+      const classified=Object.values(buckets).map(sources=>{
+        const destinations=new Set(moves.filter(m=>sources.includes(sourcePath(m.file))).map(m=>m.folder))
+        assert.equal(destinations.size,1,JSON.stringify(preview))
+        return [[...destinations][0],sources]
+      })
+      buckets=Object.fromEntries(classified)
+      assert.equal(Object.keys(buckets).length,classified.length,JSON.stringify(preview))
+    }
+    const expected=Object.entries(buckets).flatMap(([dir,paths])=>paths.map(p=>[p,dir+'/'+path.posix.basename(p)]))
+    assert.deepEqual(preview,expected.sort())
+    const reviewed = await host.review(inv,moves)
+    assert.deepEqual(reviewed.moves,moves)
     await host.preflight(inv,moves)
     assert.deepEqual(await snapshotTree(root),before)
     await host.apply(inv,moves)
@@ -115,7 +153,8 @@ async function recursiveCase(host,storage,root,model,c) {
     await new WorkFiles(storage).undo(root)
   }
   assert.deepEqual(await snapshotTree(root),before)
-  if (c.advice) return answer
+  if (c.advice || c.clarify) return answer
+  if (c.selfNamed) return moves.map(m=>[sourcePath(m.file),m.folder])
 }
 async function main() {
   const tags = process.argv.slice(2)
@@ -150,6 +189,27 @@ async function main() {
     await fs.mkdir(path.join(large,'其他'))
     for(let i=0;i<125;i++) await fs.writeFile(path.join(large,'其他',i+'.txt'),'filler')
     const selected = process.env.ANVIL_BENCH_CASES?.split(',')
+    const semantic = path.join(area,'semantic')
+    for(const p of semanticFiles) {
+      await fs.mkdir(path.dirname(path.join(semantic,p)),{recursive:true})
+      await fs.writeFile(path.join(semantic,p),'fixture:'+p)
+    }
+    for(const c of routes) {
+      for(const p of [...Object.values(c.buckets).flat(),c.leave]) {
+        const f=path.join(area,c.name,p)
+        await fs.mkdir(path.dirname(f),{recursive:true})
+        await fs.writeFile(f,'fixture:'+p)
+      }
+    }
+    for(const model of tags) for(const c of [...semanticCases,...routes].filter(c=>!selected || selected.includes(c.name))) {
+      formats.length=0
+      const start=Date.now()
+      try {
+        const answer=await recursiveCase(host,path.join(area,'history'),c.buckets?path.join(area,c.name):semantic,model,c)
+        assert.ok(formats.length,'semantic case bypassed the model')
+        console.log(JSON.stringify({model,name:c.name,pass:true,formats,answer,seconds:(Date.now()-start)/1000}))
+      } catch(e) {process.exitCode=1;console.log(JSON.stringify({model,name:c.name,pass:false,formats,error:e.message,seconds:(Date.now()-start)/1000}))}
+    }
     for (const model of tags) for (const c of recursiveCases.filter(c=>!selected || selected.includes(c.name))) {
       const start=Date.now()
       formats.length=0

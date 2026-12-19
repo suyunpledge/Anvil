@@ -1,39 +1,32 @@
 const path = require('node:path')
 const fs = require('node:fs/promises')
 
-const packageDir = (name, parent = __dirname) =>
-  path.dirname(require.resolve(name + '/package.json', { paths: [parent] }))
-const tsx = packageDir('tsx')
-const esbuild = packageDir('esbuild', tsx)
-const native = packageDir('@esbuild/win32-x64', esbuild)
-const tool = (from, name) => ({ from, to: 'runtime/node_modules/' + name, filter: ['**/*', '!node_modules/**/*'] })
+const { prepareRuntime } = require('./toolchains.cjs')
+const lock = require('./toolchains.lock.json')
 
 module.exports = {
   appId: 'com.anvilide.desktop',
-  productName: 'Anvil IDE',
-  extraMetadata: { productName: 'Anvil IDE' },
-  electronDist: 'node_modules/electron/dist',
+  productName: 'Alcor',
+  extraMetadata: { productName: 'Alcor' },
+  electronVersion: lock.electron.version,
+  electronDist: './packaging/electron-dist.cjs',
   npmRebuild: false,
-  directories: { output: 'dist' },
-  files: ['out/**/*', 'resources/icon.ico', 'resources/debug-stdio.c', '!node_modules/**/*'],
+  directories: { output: 'dist/' + require('../package.json').version },
+  files: ['out/**/*', 'resources/icon.ico', 'resources/debug-stdio.c', 'resources/run-stdio.c', '!node_modules/**/*'],
   extraResources: [
-    tool(tsx, 'tsx'), tool(esbuild, 'esbuild'), tool(native, '@esbuild/win32-x64'),
-    tool(packageDir('typescript'), 'typescript'),
-    { from: 'node_modules/node-win-x64/bin/node.exe', to: 'runtime/bin/node.exe' },
-    { from: 'packaging/bin', to: 'runtime/bin' },
-    { from: 'packaging/node-LICENSE.txt', to: 'runtime/node-LICENSE.txt' },
     ...['@xterm/xterm', '@xterm/addon-fit', 'monaco-editor'].map(name => ({
       from: 'node_modules/' + name, to: 'licenses/' + name,
       filter: ['LICENSE*', 'ThirdPartyNotices*']
     }))
   ],
   afterPack: async context => {
+    await prepareRuntime(path.join(context.appOutDir, 'resources', 'runtime'))
     const { rcedit } = await import('rcedit')
     const { productName, version } = context.packager.appInfo
     const executable = path.join(context.appOutDir, productName + '.exe')
     const metadata = {
       icon: path.resolve('resources/icon.ico'),
-      'version-string': { FileDescription: productName, ProductName: productName, CompanyName: 'ku-suyun', OriginalFilename: productName + '.exe' },
+      'version-string': { FileDescription: productName, ProductName: productName, CompanyName: 'ku-suyun', InternalName: productName, OriginalFilename: productName + '.exe' },
       'file-version': version, 'product-version': version
     }
     for (let attempt = 0; ; attempt++) {
@@ -48,8 +41,11 @@ module.exports = {
   },
   win: { signAndEditExecutable: false, target: [{ target: 'nsis', arch: ['x64'] }], icon: 'resources/icon.ico' },
   nsis: {
-    artifactName: 'AnvilIDE-Setup-${version}-win-x64.exe',
-    oneClick: true, perMachine: false, runAfterFinish: true,
+    installerIcon: 'resources/icon.ico',
+    installerHeaderIcon: 'resources/icon.ico',
+    uninstallerIcon: 'resources/icon.ico',
+    artifactName: 'Alcor-Setup-${version}-win-x64.exe',
+    oneClick: true, perMachine: false, runAfterFinish: true, differentialPackage: false,
     createDesktopShortcut: true, createStartMenuShortcut: true,
     include: 'packaging/open-with.nsh', installerLanguages: ['zh_CN', 'en_US']
   }

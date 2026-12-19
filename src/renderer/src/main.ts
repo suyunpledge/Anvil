@@ -1,4 +1,5 @@
 import './ui.css'
+import './polish.css'
 import { $, el, bus, showFeedback, showPanel, state, isChordKey, type PanelName } from './core'
 import { initExplorer, openFolder } from './explorer'
 import { initCursorStatus, saveActive, openFile, revealLine } from './editor'
@@ -18,6 +19,9 @@ import { initBookmarks } from './bookmarks'
 import { initTasks } from './tasks'
 import { initNav } from './nav'
 import { initStartPage, renderRecents } from './startpage'
+import { initGitPanel } from './gitpanel'
+import { initDevTools } from './devtools'
+import { initPreview, togglePreview, canPreview } from './preview'
 import { hydrateIcons } from './icons'
 
 type Panel = PanelName
@@ -98,6 +102,7 @@ function attachListeners(): void {
   window.addEventListener('dragover', (e) => e.preventDefault())
   window.addEventListener('drop', async (e) => {
     e.preventDefault()
+    if ($('app').classList.contains('work-mode')) return
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {
       try {
         const path = window.ide.pathForDroppedFile(file)
@@ -129,6 +134,9 @@ function attachListeners(): void {
     ['tasks', initTasks],
     ['nav', initNav],
     ['startpage', initStartPage],
+    ['git', initGitPanel],
+    ['devtools', initDevTools],
+    ['preview', initPreview],
     ['workbench', () => initWorkbench({
       openPicker,
       showPanel: showConsolePanel,
@@ -177,6 +185,17 @@ function attachListeners(): void {
       e.preventDefault()
       $('app').classList.remove('no-side')
       bus.emit('ai:open', 'code')
+    } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'g') {
+      e.preventDefault()
+      bus.emit('pane:show', 'git')
+    } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault()
+      bus.emit('pane:show', 'devtools')
+    } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'v') {
+      if (canPreview()) {
+        e.preventDefault()
+        togglePreview()
+      }
     }
   })
   initResizers()

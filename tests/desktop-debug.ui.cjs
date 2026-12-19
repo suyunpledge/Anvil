@@ -1,5 +1,5 @@
 // After packaging, run with node_modules/electron/dist/electron.exe tests/desktop-debug.ui.cjs
-const { app, BrowserWindow } = require('electron')
+const { app } = require('electron')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -12,15 +12,14 @@ fs.mkdirSync(project)
 const file = path.join(project, '步进.cpp')
 fs.writeFileSync(file, 'int add(int x) {\n  return x+1;\n}\nint main() {\n  int x=1, delta=2;\n  x=add(x);\n  return x==2 ? 0 : 1;\n}\n')
 app.setPath('userData', area)
-const archive = path.resolve('dist/win-unpacked/resources/app.asar')
-app.setAppPath(archive)
-require(path.join(archive,'out/main/index.js'))
+const { startPackaged, checkRuntime, getTestWindow } = require('./packaged-electron.cjs')
+startPackaged()
 
 app.whenReady().then(async () => {
-  const wc = BrowserWindow.getAllWindows()[0].webContents
+  const wc = getTestWindow().webContents
   const read = fn => wc.executeJavaScript('('+fn+')()',true)
   async function wait(fn) {
-    const deadline = Date.now()+25000
+    const deadline = Date.now()+45000
     do {
       if (await read(fn)) return
       await delay(75)
@@ -48,7 +47,9 @@ app.whenReady().then(async () => {
   }
   try {
     await wait(()=>document.querySelector('.toolbox-command'))
+    await checkRuntime(wc)
     wc.debugger.attach('1.3')
+    await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true})
     await read(()=>{ window.testRendererErrors=[]; window.addEventListener('unhandledrejection',e=>window.testRendererErrors.push(String(e.reason?.stack||e.reason))) })
     await drop([project])
     await wait(async()=> (await window.ide.recentFolders()).lastFolder?.endsWith('中文 project'))
@@ -80,6 +81,9 @@ app.whenReady().then(async () => {
     if (process.env.ANVIL_RGB_SOURCE) {
       const rgb = fs.realpathSync(process.env.ANVIL_RGB_SOURCE)
       const original = fs.readFileSync(rgb)
+      const brightnessLine = original.toString('utf8').split(/\r?\n/).findIndex(line => /^\s*(?:double\s+)?L\s*=/.test(line)) + 1
+      assert.ok(brightnessLine > 10, 'RGB source has no brightness assignment')
+      await wc.executeJavaScript('window.brightnessLocation=' + JSON.stringify('1.1.cpp:' + brightnessLine))
       await drop([rgb])
       await wait(async()=> (await window.ide.recentFolders()).lastFile?.endsWith('1.1.cpp'))
       await start()
@@ -106,13 +110,13 @@ app.whenReady().then(async () => {
       assert.deepEqual([rgbWatches.r,rgbWatches.g,rgbWatches.b,rgbWatches['r + g + b']],['1','2','0','3'])
       await read(()=>[...document.querySelectorAll('.toolbox-command')].find(b=>b.textContent.includes('跳转到行')).click())
       await wait(()=>document.activeElement?.closest('.quick-input-widget'))
-      await wc.insertText('45')
+      await wc.insertText(String(brightnessLine))
       key('Enter')
       await wait(()=>!document.activeElement?.closest('.quick-input-widget'))
       key('F10',false,true)
-      await wait(()=>document.querySelector('#debug-location').textContent.includes('1.1.cpp:45'))
+      await wait(()=>document.querySelector('#debug-location').textContent.includes(window.brightnessLocation))
       key('F10')
-      await wait(()=>document.querySelector('#debug-status').dataset.phase==='paused' && !document.querySelector('#debug-location').textContent.includes(':45'))
+      await wait(()=>document.querySelector('#debug-status').dataset.phase==='paused' && !document.querySelector('#debug-location').textContent.includes(window.brightnessLocation))
       const brightness=(await watchValues()).L
       assert.ok(await read(()=>[...document.querySelectorAll('#watch-list li')].find(row=>row.firstElementChild.textContent==='L').querySelector('.watch-changed')?.title.startsWith('上次暂停时为')))
       assert.ok(Math.abs(Number(brightness)-1.473)<1e-12,brightness)
@@ -127,7 +131,12 @@ app.whenReady().then(async () => {
         await read(()=>[...document.querySelectorAll('.toolbox-command')].find(b=>b.textContent.includes('验证运行')).click())
         await wait(()=>document.querySelector('#verify-dialog').open)
         await wc.executeJavaScript('document.querySelector("#verify-input").value="1 2 0";document.querySelector("#verify-expected").value='+JSON.stringify(expectedOutput))
-        await read(()=>document.querySelector('#verify-dialog button[value="run"]').click())
+        const previousCleared = await read(()=>{
+          const previous = document.querySelector('#console-out button')
+          document.querySelector('#verify-dialog button[value="run"]').click()
+          return !previous?.isConnected
+        })
+        assert.ok(previousCleared, 'a newly submitted case must clear the old verdict immediately')
         await wait(()=>!document.querySelector('#verify-dialog').open && /验证(失败|通过)/.test(document.querySelector('#console-out').textContent))
         return read(()=>document.querySelector('#console-out').textContent)
       }
@@ -151,7 +160,7 @@ app.whenReady().then(async () => {
     }
     assert.deepEqual(await read(()=>window.testRendererErrors),[])
     console.log('PASS native folder/file drop, stepping, continue and stop in packaged app')
-    const win = BrowserWindow.fromWebContents(wc)
+    const win = getTestWindow()
     const a = path.join(project,'退出甲.cpp'), b = path.join(project,'退出乙.cpp')
     for (const p of [a,b]) fs.writeFileSync(p,'')
     async function editFixture(p, marker) {
@@ -217,4 +226,4 @@ app.whenReady().then(async () => {
     console.log('PASS cancel quit, discard reload, partial save and retry on close')
     app.exit(0)
   } catch (error) { console.error(error); app.exit(1) }
-})
+}).catch(error => { console.error(error); app.exit(1) })

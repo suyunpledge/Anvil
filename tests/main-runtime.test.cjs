@@ -227,11 +227,31 @@ test('asynchronous filesystem preserves directory sorting and encoding', async t
   assert.equal((await files.readFileSmart(path.join(root, 'a.py'))).text, 'last write')
 })
 
+test('native source encoding agrees with the editor for BOM, Chinese GBK and invalid bytes', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'anvil-encoding-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const file = path.join(root, '中文.cpp')
+  for (const [data, text, encoding] of [
+    [Buffer.from('\uFEFF中文\n'), '\uFEFF中文\n', 'utf-8'],
+    [Buffer.from('�'), '�', 'utf-8'],
+    [Buffer.from([0xd6, 0xd0, 0xce, 0xc4]), '中文', 'gbk'],
+    [Buffer.from([0xff]), '�', 'utf-8'],
+    [Buffer.alloc(0), '', 'utf-8']
+  ]) {
+    await fs.writeFile(file, data)
+    const editor = await files.readFileSmart(file)
+    assert.equal(editor.text, text)
+    assert.equal(editor.encoding, encoding)
+    assert.equal(await files.sourceEncoding(file), encoding)
+  }
+})
+
 test('compiler cancellation prevents execution and emits exactly one exit', async t => {
   const cp = require('node:child_process')
   const realFs = require('node:fs')
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'anvil-run-test-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  // On Windows the runner may still be releasing its cancelled build directory.
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
   const children = []
   t.mock.method(realFs, 'existsSync', () => true)
   t.mock.method(cp, 'spawn', (_cmd, args) => {

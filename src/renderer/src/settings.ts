@@ -5,6 +5,8 @@ import { setSky } from './sky'
 
 // —— 设置：编辑器外观 / 行为，存在 localStorage，改完立即生效 ——
 
+export type ThemeId = 'midnight' | 'obsidian' | 'nord' | 'amber'
+
 export interface Settings {
   fontSize: number
   tabSize: number
@@ -15,13 +17,14 @@ export interface Settings {
   whitespace: boolean
   stickyScroll: boolean
   aurora: boolean
+  theme: ThemeId
   autoSave: 'off' | 'delay' | 'focus'
 }
 
 const KEY = 'anvil.settings'
 const DEFAULTS: Settings = {
   fontSize: 14, tabSize: 4, wordWrap: false, minimap: false, lineNumbers: true,
-  ligatures: true, whitespace: false, stickyScroll: true, aurora: true, autoSave: 'off'
+  ligatures: true, whitespace: false, stickyScroll: true, aurora: true, theme: 'midnight', autoSave: 'off'
 }
 
 let current: Settings = load()
@@ -68,9 +71,11 @@ function apply(): void {
     stickyScroll: { enabled: s.stickyScroll },
     mouseWheelZoom: false
   })
-  // 星空极光：背景层 + 半透明的编辑器主题一起切换
-  monaco.editor.setTheme(s.aurora ? 'anvil-aurora' : 'anvil-dark')
-  setSky(s.aurora)
+  // 配色主题 + 星空极光背景
+  document.body.dataset.theme = s.theme
+  const monacoTheme = s.aurora ? 'anvil-aurora' : s.theme === 'midnight' ? 'anvil-dark' : `anvil-${s.theme}`
+  monaco.editor.setTheme(monacoTheme)
+  setSky(s.aurora, s.theme)
   // tabSize 作用在文本模型上
   editor.getModel()?.updateOptions({ tabSize: s.tabSize, indentSize: s.tabSize })
   bus.emit('settings:changed')
@@ -88,6 +93,7 @@ type Row =
   | { kind: 'number'; key: 'fontSize' | 'tabSize'; label: string; hint?: string; min: number; max: number }
   | { kind: 'bool'; key: 'wordWrap' | 'minimap' | 'lineNumbers' | 'ligatures' | 'whitespace' | 'stickyScroll' | 'aurora'; label: string; hint?: string }
   | { kind: 'select'; key: 'autoSave'; label: string; hint?: string; options: Array<[Settings['autoSave'], string]> }
+  | { kind: 'select'; key: 'theme'; label: string; hint?: string; options: Array<[ThemeId, string]> }
 
 const ROWS: Array<[string, Row[]]> = [
   ['文本编辑器', [
@@ -99,6 +105,7 @@ const ROWS: Array<[string, Row[]]> = [
     { kind: 'bool', key: 'whitespace', label: '显示空格和 Tab', hint: '排查缩进问题（尤其是 Python）时很有用' }
   ]],
   ['界面', [
+    { kind: 'select', key: 'theme', label: '配色主题', hint: '切换界面与编辑器配色方案', options: [['midnight', '星夜蓝（默认）'], ['obsidian', '暖曜黑'], ['nord', '极地青蓝'], ['amber', '琥珀暮色']] },
     { kind: 'bool', key: 'aurora', label: '星空极光背景', hint: '窗口背后铺一层星空和流动的极光，面板半透明。关闭后恢复纯色背景，更省电' },
     { kind: 'bool', key: 'minimap', label: '代码缩略图', hint: '编辑器右侧的整页缩略图' },
     { kind: 'bool', key: 'stickyScroll', label: '粘性滚动', hint: '滚动时把当前所在的函数 / 类固定在顶部' }
@@ -149,7 +156,10 @@ function render(): void {
       } else {
         const select = el('select') as HTMLSelectElement
         for (const [value, label] of row.options) select.append(new Option(label, value, false, current[row.key] === value))
-        select.addEventListener('change', () => setSetting(row.key, select.value as Settings['autoSave']))
+        select.addEventListener('change', () => {
+          if (row.key === 'theme') setSetting('theme', select.value as ThemeId)
+          else setSetting('autoSave', select.value as Settings['autoSave'])
+        })
         control = select
       }
       line.append(text, control)
